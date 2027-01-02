@@ -131,6 +131,9 @@ pub struct EngineState {
     pub is_password_field: bool,
     /// Whether the shell currently shows a lookup table of ours.
     pub is_table_shown: bool,
+    /// Whether the Sok-phah live candidate window is focused (D11 Option 1).
+    /// Always `false` outside focused candidate selection under Sok-phah.
+    pub is_candidate_list_focused: bool,
     /// A toggle chord held down: auto-repeat is invisible on the wire, so
     /// the chord is latched until any other key or a release arrives
     /// (Windows `release_toggle_chord_on_other_key`).
@@ -156,6 +159,7 @@ impl Default for EngineState {
             surrounding: SurroundingCursor::default(),
             is_password_field: false,
             is_table_shown: false,
+            is_candidate_list_focused: false,
             latched_chord: None,
             symbol_picker: None,
             language_mode: LanguageMode::default(),
@@ -167,6 +171,7 @@ impl EngineState {
     pub(crate) fn clear_list(&mut self) {
         self.candidates.clear();
         self.selection = ListSelection::new(0);
+        self.is_candidate_list_focused = false;
     }
 }
 

@@ -43,6 +43,7 @@ impl Fixture {
             system_locale: Box::new(|| "en-US".to_owned()),
             platform: DesktopPlatform::Linux,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         });
         Self {
             runtime,

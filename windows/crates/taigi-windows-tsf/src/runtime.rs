@@ -76,6 +76,7 @@ impl Runtime {
             system_locale: Box::new(taigi_windows_platform::system_locale),
             platform: taigi_windows_platform::DESKTOP_PLATFORM,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         }))
     }
 

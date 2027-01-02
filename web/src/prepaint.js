@@ -25,11 +25,16 @@ try {
   if (typeof font === "string") {
     root.dataset.font = font;
   }
-  if (
-    stored?.values?.inputMode === "tps" &&
-    stored?.values?.tpsKeyboardShown === true
-  ) {
+  const showMiniKeyboard = stored?.values?.tpsKeyboardShown === true;
+  if (showMiniKeyboard && stored?.values?.inputMode === "tps") {
     root.dataset.tpsKeyboard = "";
+  }
+  if (
+    showMiniKeyboard &&
+    stored?.values?.inputMode !== "tps" &&
+    stored?.values?.sokphahEnabled === true
+  ) {
+    root.dataset.sokphahKeyboard = "";
   }
 } catch {
   // Blocked storage or a damaged document: the defaults paint.

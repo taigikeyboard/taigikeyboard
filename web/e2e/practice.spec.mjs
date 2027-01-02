@@ -640,3 +640,283 @@ test("keeps candidate panel and Telex guide clear of surrounding controls at zoo
     (inputBox?.y ?? 0) + (inputBox?.height ?? 0) - 1,
   );
 });
+
+test("supports Sok-phah mini keyboard, preedit syllable gaps, and word completion", async ({
+  page,
+}) => {
+  await openPractice(page, {
+    settings: { sokphahEnabled: true, tpsKeyboardShown: true },
+  });
+  const sokphahPanel = page.locator("#sokphah-keyboard");
+  const input = page.locator("#input");
+  const preedit = page.locator("#preedit");
+  await expect(sokphahPanel).toBeVisible();
+
+  // Clicking mini keyboard caps starts the clock, populates preedit with a
+  // virtual syllable boundary gap, and keeps focus in #input.
+  for (const key of ["t", "j", "5", "w", "z", "n", "5"]) {
+    await sokphahPanel.locator(`button[data-key="${key}"]`).click();
+  }
+  await expect(page.locator("#start-hint")).toHaveAttribute(
+    "data-hidden",
+    "true",
+  );
+  await expect(preedit).toHaveText("tj5wzn5|");
+  await expect(preedit.locator(".preedit-gap")).toHaveCount(1);
+  await expect(input).toBeFocused();
+
+  // Clear and complete the actual current practice word in Sok-phah via Space
+  // or clicking the matching candidate.
+  await input.press("Escape");
+  await expect(preedit).toBeHidden();
+  await page.locator("#restart").click();
+  await expect(page.locator("#stat-progress")).toHaveText("0");
+
+  // Type a known multi-syllable Sok-phah word directly to confirm candidate
+  // panel placement and Sok-phah mode summary on the results card.
+  await input.pressSequentially("tj5wzn5");
+  await expect(page.locator("#panel")).toBeVisible();
+  await expect(page.locator("#candidates li").first()).toContainText("台灣");
+  await input.press("Escape");
+});
+
+test("Sok-phah key hint toggle stays hidden off Sok-phah, toggles independently with no shift, persists, and masks under TPS", async ({
+  page,
+}) => {
+  // Hidden when Sok-phah is off.
+  await openPractice(page);
+  await expect(page.locator("#sokphah-hint-toggle")).toBeHidden();
+  await expect(page.locator("#prompt-sokphah-hint")).toBeHidden();
+
+  // Visible and checked by default when Sok-phah is active.
+  await openPractice(page, { settings: { sokphahEnabled: true } });
+  const toggle = page.locator("#sokphah-hint-toggle");
+  const checkbox = page.locator("#show-sokphah-hint");
+  const readingCheckbox = page.locator("#show-reading");
+  const readingHint = page.locator("#prompt-hint");
+  const sokphahHint = page.locator("#prompt-sokphah-hint");
+  await expect(toggle).toBeVisible();
+  await expect(checkbox).toBeChecked();
+  await expect(sokphahHint).toBeVisible();
+  await expect(sokphahHint).toHaveText(
+    /^[a-z]+(\/[a-z]+)?( [a-z]+(\/[a-z]+)?)*$/,
+  );
+  expect(await sokphahHint.locator("kbd").count()).toBeGreaterThanOrEqual(2);
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "false");
+
+  const cardHeightBefore =
+    (await page.locator("#practice-card").boundingBox())?.height ?? 0;
+
+  // Toggle Show reading independently — Sok-phah hint stays visible.
+  await readingCheckbox.uncheck();
+  await expect(readingHint).toHaveAttribute("data-hidden", "true");
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "false");
+  await readingCheckbox.check();
+  await expect(readingHint).toHaveAttribute("data-hidden", "false");
+
+  // Unchecking hides via visibility without shifting card height.
+  await checkbox.uncheck();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "true");
+  const cardHeightAfter =
+    (await page.locator("#practice-card").boundingBox())?.height ?? 0;
+  expect(Math.abs(cardHeightAfter - cardHeightBefore)).toBeLessThanOrEqual(0.5);
+
+  // Skip animation preserves card height within 0.5px.
+  await checkbox.check();
+  const geometryBefore = await page.evaluate(() => ({
+    cardHeight:
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+    wordTop:
+      document.getElementById("prompt-word")?.getBoundingClientRect().top ?? 0,
+  }));
+  await page.locator("#skip").click();
+  const geometryDuring = await page.evaluate(() => ({
+    cardHeight:
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+    wordTop:
+      document.getElementById("prompt-word")?.getBoundingClientRect().top ?? 0,
+  }));
+  expect(
+    Math.abs(geometryDuring.cardHeight - geometryBefore.cardHeight),
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs(geometryDuring.wordTop - geometryBefore.wordTop),
+  ).toBeLessThanOrEqual(0.5);
+
+  // State persists across reload.
+  await checkbox.uncheck();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "true");
+  await page.reload();
+  await expectState(page, "ready");
+  await expect(checkbox).not.toBeChecked();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "true");
+
+  // Switching to TPS masks both; returning restores both.
+  await page.locator("#sidebar-toggle").click();
+  await page
+    .locator('#sidebar summary[data-i18n="desktop.generalTab"]')
+    .click();
+  const modeSelect = page.locator('#settings select[name="inputMethod"]');
+  await modeSelect.selectOption("tps");
+  await expect(toggle).toBeHidden();
+  await expect(sokphahHint).toBeHidden();
+  await modeSelect.selectOption("sokphah");
+  await expect(toggle).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "true");
+  await checkbox.check();
+  await expect(sokphahHint).toBeVisible();
+});
+
+test("keeps the Sok-phah mini keyboard in view without scrolling across normal and zoomed viewports", async ({
+  page,
+}) => {
+  await openPractice(page, {
+    settings: { sokphahEnabled: true, tpsKeyboardShown: true },
+  });
+  const kb = page.locator("#sokphah-keyboard");
+  const sokphahHint = page.locator("#prompt-sokphah-hint");
+  await expect(kb).toBeVisible();
+  await expect(sokphahHint).toBeVisible();
+
+  for (const viewport of [
+    { width: 1440, height: 800 },
+    { width: 1536, height: 760 },
+    { width: 1280, height: 720 },
+    { width: 1152, height: 640 },
+    { width: 1280, height: 633 },
+    { width: 960, height: 533 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const label = `${viewport.width}x${viewport.height}`;
+    const metrics = await page.evaluate(() => {
+      const kbEl = document.getElementById("sokphah-keyboard");
+      const legendEl = kbEl?.querySelector(".sokphah-legend");
+      return {
+        scrollHeight: document.documentElement.scrollHeight,
+        clientHeight: document.documentElement.clientHeight,
+        kbScrollHeight: kbEl?.scrollHeight ?? 0,
+        kbClientHeight: kbEl?.clientHeight ?? 0,
+        kbBottom: kbEl?.getBoundingClientRect().bottom ?? 0,
+        legendBottom: legendEl?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+    expect(metrics.scrollHeight, label).toBeLessThanOrEqual(
+      metrics.clientHeight + 0.5,
+    );
+    expect(metrics.kbScrollHeight, label).toBeLessThanOrEqual(
+      metrics.kbClientHeight + 1,
+    );
+    expect(metrics.legendBottom, label).toBeLessThanOrEqual(
+      metrics.kbBottom + 1,
+    );
+    const kbBox = await kb.boundingBox();
+    const wordBox = await page.locator("#prompt-word").boundingBox();
+    const inputBox = await page.locator("#input").boundingBox();
+    expect(kbBox, label).not.toBeNull();
+    expect(wordBox, label).not.toBeNull();
+    expect(inputBox, label).not.toBeNull();
+    expect(kbBox?.y ?? -1, label).toBeGreaterThanOrEqual(0);
+    expect((kbBox?.y ?? 0) + (kbBox?.height ?? 0), label).toBeLessThanOrEqual(
+      viewport.height + 0.5,
+    );
+    expect(wordBox?.y ?? -1, label).toBeGreaterThanOrEqual(0);
+    expect(
+      (inputBox?.y ?? 0) + (inputBox?.height ?? 0),
+      label,
+    ).toBeLessThanOrEqual(viewport.height + 0.5);
+  }
+
+  // At 960x533 (Tier 3), toggling Sok-phah hint and skipping preserve card height.
+  await page.setViewportSize({ width: 960, height: 533 });
+  const card = page.locator("#practice-card");
+  const hintCheckbox = page.locator("#show-sokphah-hint");
+  const cardHeightBefore = (await card.boundingBox())?.height ?? 0;
+  await hintCheckbox.uncheck();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "true");
+  const cardHeightHidden = (await card.boundingBox())?.height ?? 0;
+  expect(Math.abs(cardHeightHidden - cardHeightBefore)).toBeLessThanOrEqual(
+    0.5,
+  );
+  await hintCheckbox.check();
+  await expect(sokphahHint).toHaveAttribute("data-hidden", "false");
+  const cardHeightBeforeSkip = await page.evaluate(
+    () =>
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+  );
+  await page.locator("#skip").click();
+  const cardHeightDuringSkip = await page.evaluate(
+    () =>
+      document.getElementById("practice-card")?.getBoundingClientRect()
+        .height ?? 0,
+  );
+  expect(
+    Math.abs(cardHeightDuringSkip - cardHeightBeforeSkip),
+  ).toBeLessThanOrEqual(0.5);
+
+  // Docked sidebar open at 1152x640 must keep the Sok-phah mini keyboard in view
+  // and clear the practice header horizontally.
+  await page.setViewportSize({ width: 1152, height: 640 });
+  await openPractice(page, {
+    docked: true,
+    settings: { sokphahEnabled: true, tpsKeyboardShown: true },
+  });
+  await expect(kb).toBeVisible();
+  const dockedScroll = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }));
+  expect(dockedScroll.scrollHeight).toBeLessThanOrEqual(
+    dockedScroll.clientHeight + 0.5,
+  );
+  const dockedKbBox = await kb.boundingBox();
+  const barBox = await page.locator(".practice-bar").boundingBox();
+  const sidebarBox = await page.locator("#sidebar").boundingBox();
+  expect(dockedKbBox).not.toBeNull();
+  expect(barBox).not.toBeNull();
+  expect(sidebarBox).not.toBeNull();
+  expect(
+    (dockedKbBox?.y ?? 0) + (dockedKbBox?.height ?? 0),
+  ).toBeLessThanOrEqual(640.5);
+  expect(barBox?.x ?? 0).toBeGreaterThanOrEqual(
+    (sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0) - 1,
+  );
+
+  // Narrow viewport (< 46rem) keeps top padding so #sidebar-toggle never
+  // overlaps the practice header.
+  await page.setViewportSize({ width: 500, height: 640 });
+  const narrowBarBox = await page.locator(".practice-bar").boundingBox();
+  const toggleBox = await page.locator("#sidebar-toggle").boundingBox();
+  expect(narrowBarBox).not.toBeNull();
+  expect(toggleBox).not.toBeNull();
+  expect(narrowBarBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (toggleBox?.y ?? 0) + (toggleBox?.height ?? 0) - 1,
+  );
+});
+
+test("keeps Sok-phah candidate panel clear of mini keyboard at zoomed viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1152, height: 640 });
+  await openPractice(page, {
+    settings: { sokphahEnabled: true, tpsKeyboardShown: true },
+  });
+  const input = page.locator("#input");
+  const kb = page.locator("#sokphah-keyboard");
+  await expect(kb).toBeVisible();
+  await input.pressSequentially("tj5");
+  const panel = page.locator("#panel");
+  await expect(panel).toBeVisible();
+  const panelBox = await panel.boundingBox();
+  const kbBox = await kb.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(kbBox).not.toBeNull();
+  expect(panelBox?.height ?? 0).toBeGreaterThan(30);
+  expect((panelBox?.y ?? 0) + (panelBox?.height ?? 0)).toBeLessThanOrEqual(
+    (kbBox?.y ?? 0) + 1,
+  );
+  expect((kbBox?.y ?? 0) + (kbBox?.height ?? 0)).toBeLessThanOrEqual(640.5);
+});

@@ -131,6 +131,8 @@ pub(crate) fn run_launches(runtime: &Runtime, token: ContextToken, emits: &mut V
             mini_keyboard::sync(runtime, token);
         }
         Emit::TpsKeyboardCapTyped(cap) => mini_keyboard::flash(cap),
+        // The Sok-phah key panel belongs to the web page for now, with no channel here.
+        Emit::SokphahKeyboardCapTyped(_) => {}
         _ => {}
     });
 }
@@ -140,7 +142,10 @@ fn take_launches(emits: &mut Vec<Emit>, mut launch: impl FnMut(Emit)) {
     emits.retain(|emit| {
         let is_launch = matches!(
             emit,
-            Emit::OpenSettings | Emit::ToggleTpsKeyboard | Emit::TpsKeyboardCapTyped(_)
+            Emit::OpenSettings
+                | Emit::ToggleTpsKeyboard
+                | Emit::TpsKeyboardCapTyped(_)
+                | Emit::SokphahKeyboardCapTyped(_)
         );
         if is_launch {
             launch(emit.clone());

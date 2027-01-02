@@ -235,6 +235,7 @@ impl HostSimulator {
             system_locale: Box::new(|| "en-US".to_owned()),
             platform: SOAK_PLATFORM,
             clock: Arc::clone(&clock) as _,
+            sh_preedit_syllable_spaces: false,
         });
         runtime.prepare_for_first_key();
 
@@ -715,7 +716,8 @@ impl HostSimulator {
                 | Emit::AnnounceMode
                 | Emit::OpenSettings
                 | Emit::ToggleTpsKeyboard
-                | Emit::TpsKeyboardCapTyped(_) => {}
+                | Emit::TpsKeyboardCapTyped(_)
+                | Emit::SokphahKeyboardCapTyped(_) => {}
             }
         }
         Ok(())

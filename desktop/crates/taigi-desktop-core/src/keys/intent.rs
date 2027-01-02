@@ -3,7 +3,9 @@
 
 use super::action::ComposingAction;
 use super::bindings::ComposingKeyBindings;
+use super::slot_key_set::CandidateSlotKeySet;
 use super::snapshot::{KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey};
+use super::sokphah_keyboard_rows::sokphah_keyboard_cap_of;
 use super::tone_input_scheme::ToneInputScheme;
 use super::tps_layout::{is_layout_glyph, tps_glyph_for_event};
 use crate::platform::DesktopPlatform;
@@ -163,6 +165,12 @@ pub enum ComposingKeyIntent {
     PassThrough,
     /// Move the candidate window's selection.
     Navigate(CandidateNavigation),
+    /// Focus a passive Sok-phah candidate list (D11 Option 1) and optionally
+    /// move its highlight in the same keystroke.
+    FocusCandidates(Option<CandidateNavigation>),
+    /// Return a focused Sok-phah candidate list to passive mode without
+    /// cancelling the composition (first Escape under D11 Option 1).
+    UnfocusCandidates,
     /// Fetch the candidates and put the window up on the first one — under
     /// TPS, where the window opens on demand (desktop TPS roadmap D7).
     OpenCandidates,
@@ -218,8 +226,29 @@ impl ComposingKeyIntent {
         bindings: &ComposingKeyBindings,
         platform: DesktopPlatform,
     ) -> Self {
+        Self::intent_with_focus(
+            key,
+            state,
+            is_showing_candidates,
+            is_showing_candidates,
+            bindings,
+            platform,
+        )
+    }
+
+    /// Like [`Self::intent`], with explicit candidate-list focus for
+    /// Sok-phah's passive live candidate window (D11 Option 1).
+    pub fn intent_with_focus(
+        key: &KeyEventSnapshot,
+        state: ComposingState,
+        is_showing_candidates: bool,
+        is_candidate_list_focused: bool,
+        bindings: &ComposingKeyBindings,
+        platform: DesktopPlatform,
+    ) -> Self {
         let is_composing = state.is_composing();
         let is_hyphen_only = state.is_hyphen_only() && !is_showing_candidates;
+        let is_sokphah = bindings.input_mode != InputMode::Tps && bindings.is_sokphah_enabled;
         let modifiers = key.modifiers;
 
         // Tier 0 — the caret inside the composition, on Ctrl+← / Ctrl+→
@@ -250,6 +279,9 @@ impl ComposingKeyIntent {
         // a selection.
         if is_showing_candidates && !modifiers.shift && !modifiers.has_host_chord() {
             if let Some(navigation) = key.navigation_key {
+                if is_sokphah && !is_candidate_list_focused {
+                    return Self::FocusCandidates(Some(CandidateNavigation::from(navigation)));
+                }
                 return Self::navigate(navigation);
             }
         }
@@ -269,6 +301,14 @@ impl ComposingKeyIntent {
                             && !bindings.is_tps_direct_candidate_window_active() =>
                     {
                         return Self::CloseCandidates
+                    }
+                    // Under Sok-phah the first Escape unfocuses the candidate
+                    // window back to passive typing (D11 Option 1); the next
+                    // cancels.
+                    '\u{1B}'
+                        if is_showing_candidates && is_sokphah && is_candidate_list_focused =>
+                    {
+                        return Self::UnfocusCandidates
                     }
                     '\u{1B}' => return Self::composition_or_host(is_composing, Self::Cancel),
                     '\u{8}' | '\u{7F}' => {
@@ -302,12 +342,19 @@ impl ComposingKeyIntent {
         // Exactly Shift aims the Hanji/romanization commit at the slot instead
         // (`CandidateSlotKeySet::shifted_slot_for_event`).
         if is_showing_candidates {
-            let slot_keys = bindings.slot_key_set();
-            if let Some(slot) = slot_keys.slot_for_event(key) {
-                return Self::SelectCandidateSlot { slot, flip: false };
+            if !is_sokphah || is_candidate_list_focused {
+                let slot_keys = bindings.slot_key_set();
+                if let Some(slot) = slot_keys.slot_for_event(key) {
+                    return Self::SelectCandidateSlot { slot, flip: false };
+                }
+                if let Some(slot) = slot_keys.shifted_slot_for_event(key) {
+                    return Self::SelectCandidateSlot { slot, flip: true };
+                }
             }
-            if let Some(slot) = slot_keys.shifted_slot_for_event(key) {
-                return Self::SelectCandidateSlot { slot, flip: true };
+            if is_sokphah {
+                if let Some(slot) = CandidateSlotKeySet::sokphah_passive_slot_for_event(key) {
+                    return Self::SelectCandidateSlot { slot, flip: false };
+                }
             }
         }
         // Tier 4 — what the user put on this key, read before the host-chord
@@ -321,6 +368,16 @@ impl ComposingKeyIntent {
                     || *action != ComposingAction::CommitAlternateScript
             });
             if let Some(action) = action {
+                if is_sokphah {
+                    if is_showing_candidates && !is_candidate_list_focused {
+                        if let Some(navigation) = action.navigation() {
+                            return Self::FocusCandidates(Some(navigation));
+                        }
+                    }
+                    if !is_showing_candidates && action == ComposingAction::ConfirmHighlighted {
+                        return Self::Commit;
+                    }
+                }
                 if is_showing_candidates || !action.requires_candidates() {
                     return action.intent();
                 }
@@ -378,7 +435,7 @@ impl ComposingKeyIntent {
         // mark.
         // One scalar only, for the same grapheme reason as the romanization
         // rule below; macOS asks the same since P11c (roadmap E2).
-        if Self::is_single_telex_key(characters, bindings.tone_scheme) {
+        if !is_sokphah && Self::is_single_telex_key(characters, bindings.tone_scheme) {
             if is_composing {
                 return Self::TelexKey(characters.to_owned());
             }
@@ -388,14 +445,16 @@ impl ComposingKeyIntent {
         // whatever the buffer looks like — even after `tai5` (§10.2). Under
         // Telex the digits ARE the slot keys, taken above while the window is
         // up; with no window a digit falls through to the punctuation rule
-        // and commits the composition ahead of itself.
+        // and commits the composition ahead of itself. Under Sok-phah digits
+        // are tones whenever the candidate window is not focused (D11).
         //
         // The WHOLE string has to be romanization, not just its first scalar:
         // the first `char` of `a` + a combining mark would be the bare `a`,
         // and the engine would be handed a string it cannot parse (Codex
         // PR2b review). The same holds for `a.`, which is document text;
         // macOS asks every character too since P11c (roadmap E2).
-        let digits_are_tones = is_composing && bindings.tone_scheme == ToneInputScheme::Standard;
+        let digits_are_tones =
+            is_composing && (bindings.tone_scheme == ToneInputScheme::Standard || is_sokphah);
         let is_romanization = characters.chars().all(|c| {
             Self::is_romanization_character(c) || (digits_are_tones && Self::is_tone_digit(c))
         });
@@ -537,6 +596,21 @@ impl ComposingKeyIntent {
     pub fn tps_keyboard_press(glyph: &str, input_mode: InputMode) -> Option<Self> {
         (input_mode == InputMode::Tps && is_layout_glyph(glyph))
             .then(|| Self::TpsKey(glyph.to_owned()))
+    }
+
+    /// A click on a cap of the on-screen Sok-phah mini keyboard: types that
+    /// key directly into the composition (unfocusing any focused list),
+    /// preserving ASCII uppercase for D10 per-syllable recasing and ignoring
+    /// keys outside Sok-phah or off the 36-cap panel.
+    pub fn sokphah_keyboard_press(key: &str, is_sokphah: bool) -> Option<Self> {
+        if !is_sokphah {
+            return None;
+        }
+        let mut chars = key.chars();
+        let (Some(ch), None) = (chars.next(), chars.next()) else {
+            return None;
+        };
+        sokphah_keyboard_cap_of(ch).map(|_| Self::Input(ch.to_string()))
     }
 
     /// The text `key` puts into the document, or `None` when it is a key the
@@ -2547,7 +2621,6 @@ mod tests {
             }
         );
     }
-
     #[test]
     fn tps_direct_candidate_window_keys_keep_typing_and_pick_with_shift_letters() {
         let mut bindings = ComposingKeyBindings::default();
@@ -2731,5 +2804,279 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn sokphah_passive_and_focused_candidate_cycle_matches_d11() {
+        let mut bindings = ComposingKeyBindings::default();
+        bindings.is_sokphah_enabled = true;
+        bindings.tone_scheme = ToneInputScheme::Telex;
+        let down = KeyEventSnapshot {
+            navigation_key: Some(NavigationKey::DownArrow),
+            is_named_special_key: true,
+            ..KeyEventSnapshot::default()
+        };
+        let tab = KeyEventSnapshot {
+            characters: Some("\t".into()),
+            is_named_special_key: true,
+            ..KeyEventSnapshot::default()
+        };
+        let enter = KeyEventSnapshot {
+            characters: Some("\r".into()),
+            is_named_special_key: true,
+            ..KeyEventSnapshot::default()
+        };
+        let shift_enter = KeyEventSnapshot {
+            characters: Some("\r".into()),
+            modifiers: KeyModifiers::SHIFT,
+            is_named_special_key: true,
+            ..KeyEventSnapshot::default()
+        };
+        let esc = KeyEventSnapshot {
+            characters: Some("\u{1B}".into()),
+            is_named_special_key: true,
+            ..KeyEventSnapshot::default()
+        };
+        let shift_1 = KeyEventSnapshot {
+            characters: Some("!".into()),
+            characters_ignoring_modifiers: Some("1".into()),
+            key_code: Some(super::super::chord::NUMBER_ROW_KEY_CODES[0]),
+            modifiers: KeyModifiers::SHIFT,
+            ..KeyEventSnapshot::default()
+        };
+        let classify_sh = |key: &KeyEventSnapshot, showing: bool, focused: bool| {
+            ComposingKeyIntent::intent_with_focus(
+                key,
+                ComposingState::Composing,
+                showing,
+                focused,
+                &bindings,
+                PLATFORM,
+            )
+        };
+
+        // Passive: Telex keys stay literal Input, digits type tones, Shift+1 falls through.
+        assert_eq!(
+            classify_sh(&text("f"), true, false),
+            ComposingKeyIntent::Input("f".into())
+        );
+        assert_eq!(
+            classify_sh(&text("5"), true, false),
+            ComposingKeyIntent::Input("5".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_1, true, false),
+            ComposingKeyIntent::CommitThenInsert("!".into())
+        );
+        // Passive Enter/Space commits slot 0 with candidates, or decoded text on OOV.
+        assert_eq!(
+            classify_sh(&enter, true, false),
+            ComposingKeyIntent::CommitHighlightedCandidate
+        );
+        assert_eq!(
+            classify_sh(&text(" "), true, false),
+            ComposingKeyIntent::CommitHighlightedCandidate
+        );
+        assert_eq!(
+            classify_sh(&enter, false, false),
+            ComposingKeyIntent::Commit
+        );
+        assert_eq!(
+            classify_sh(&text(" "), false, false),
+            ComposingKeyIntent::Commit
+        );
+        // Shift+Enter always commits decoded text.
+        assert_eq!(
+            classify_sh(&shift_enter, true, false),
+            ComposingKeyIntent::Commit
+        );
+        // Down / Tab focus candidate window and navigate.
+        assert_eq!(
+            classify_sh(&down, true, false),
+            ComposingKeyIntent::FocusCandidates(Some(CandidateNavigation::Down))
+        );
+        assert_eq!(
+            classify_sh(&tab, true, false),
+            ComposingKeyIntent::FocusCandidates(Some(CandidateNavigation::NextCandidate))
+        );
+        // Passive Esc cancels immediately.
+        assert_eq!(classify_sh(&esc, true, false), ComposingKeyIntent::Cancel);
+
+        // Focused: digits pick slots, Shift+1 flips script, Esc unfocuses, typing inputs.
+        assert_eq!(
+            classify_sh(&text("2"), true, true),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 1,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&shift_1, true, true),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 0,
+                flip: true
+            }
+        );
+        assert_eq!(
+            classify_sh(&down, true, true),
+            ComposingKeyIntent::Navigate(CandidateNavigation::Down)
+        );
+        assert_eq!(
+            classify_sh(&esc, true, true),
+            ComposingKeyIntent::UnfocusCandidates
+        );
+        assert_eq!(
+            classify_sh(&text("a"), true, true),
+            ComposingKeyIntent::Input("a".into())
+        );
+
+        // Passive `;` / `'` / `/` quick-pick slots 1, 2, and 3; shifted marks,
+        // `\`, no-candidate composition, idle, and focused list preserve punctuation.
+        let shift_semicolon =
+            KeyEventSnapshot::chord(Some(":"), ";", KeyModifiers::SHIFT).with_key_code(0xBA);
+        let shift_apostrophe = KeyEventSnapshot::chord(Some("\""), "'", KeyModifiers::SHIFT);
+        let shift_slash = KeyEventSnapshot::chord(Some("?"), "/", KeyModifiers::SHIFT);
+        assert_eq!(
+            classify_sh(&text(";"), true, false),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 1,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&text("'"), true, false),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 2,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&text("/"), true, false),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 3,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&shift_semicolon, true, false),
+            ComposingKeyIntent::CommitThenInsert(":".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_apostrophe, true, false),
+            ComposingKeyIntent::CommitThenInsert("\"".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_slash, true, false),
+            ComposingKeyIntent::CommitThenInsert("?".into())
+        );
+        assert_eq!(
+            classify_sh(&text("\\"), true, false),
+            ComposingKeyIntent::CommitThenInsert("\\".into())
+        );
+        assert_eq!(
+            classify_sh(&text(";"), false, false),
+            ComposingKeyIntent::CommitThenInsert(";".into())
+        );
+        assert_eq!(
+            classify_sh(&text("'"), false, false),
+            ComposingKeyIntent::CommitThenInsert("'".into())
+        );
+        assert_eq!(
+            classify_sh(&text("/"), false, false),
+            ComposingKeyIntent::CommitThenInsert("/".into())
+        );
+        assert_eq!(
+            ComposingKeyIntent::intent_with_focus(
+                &text(";"),
+                ComposingState::Idle,
+                false,
+                false,
+                &bindings,
+                PLATFORM,
+            ),
+            ComposingKeyIntent::PassThrough
+        );
+        assert_eq!(
+            ComposingKeyIntent::intent_with_focus(
+                &text("'"),
+                ComposingState::Idle,
+                false,
+                false,
+                &bindings,
+                PLATFORM,
+            ),
+            ComposingKeyIntent::PassThrough
+        );
+        assert_eq!(
+            ComposingKeyIntent::intent_with_focus(
+                &text("/"),
+                ComposingState::Idle,
+                false,
+                false,
+                &bindings,
+                PLATFORM,
+            ),
+            ComposingKeyIntent::PassThrough
+        );
+        // Focused `;` / `'` / `/` secretly keep picking slots 1, 2, and 3;
+        // shifted punctuation still commits and inserts.
+        assert_eq!(
+            classify_sh(&text(";"), true, true),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 1,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&text("'"), true, true),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 2,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&text("/"), true, true),
+            ComposingKeyIntent::SelectCandidateSlot {
+                slot: 3,
+                flip: false
+            }
+        );
+        assert_eq!(
+            classify_sh(&shift_semicolon, true, true),
+            ComposingKeyIntent::CommitThenInsert(":".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_apostrophe, true, true),
+            ComposingKeyIntent::CommitThenInsert("\"".into())
+        );
+        assert_eq!(
+            classify_sh(&shift_slash, true, true),
+            ComposingKeyIntent::CommitThenInsert("?".into())
+        );
+    }
+
+    #[test]
+    fn sokphah_keyboard_press_preserves_uppercase_and_rejects_invalid_keys() {
+        for (key, expected) in [
+            ("c", Some("c")),
+            ("C", Some("C")),
+            ("5", Some("5")),
+            ("-", Some("-")),
+        ] {
+            assert_eq!(
+                ComposingKeyIntent::sokphah_keyboard_press(key, true),
+                expected.map(|s| ComposingKeyIntent::Input(s.into())),
+                "key={key}"
+            );
+        }
+        for invalid in [";", "!", "", "cc"] {
+            assert_eq!(
+                ComposingKeyIntent::sokphah_keyboard_press(invalid, true),
+                None,
+                "invalid={invalid}"
+            );
+        }
+        assert_eq!(ComposingKeyIntent::sokphah_keyboard_press("c", false), None);
+        assert_eq!(ComposingKeyIntent::sokphah_keyboard_press("C", false), None);
     }
 }

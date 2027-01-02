@@ -10,10 +10,12 @@ import {
   checkPracticeAnswer,
   createPracticeSettingsStore,
   formatRomanWithSeparator,
+  isTypingSokphah,
   PRACTICE_DEFAULT_DICTIONARY_SETTINGS,
   PRACTICE_DISABLED_SETTINGS,
   PRACTICE_LOCKED_SETTINGS,
   PracticeSession,
+  renderPracticePrompt,
 } from "../src/practice_session.js";
 import { PRACTICE_WORDS } from "../src/practice_words.js";
 import { initSync, Session } from "../target/pkg/taigi_web.js";
@@ -966,6 +968,209 @@ test("WASM: masked settings and dictionary locks stay active while underlying st
     "match",
     `TPS commit ${JSON.stringify(tpsCommit)} did not match 台灣`,
   );
+});
+
+test("WASM: Sok-phah types Hanji and POJ romanization practice words", () => {
+  /** @param {import("../types/shared.d.ts").Reply} reply */
+  const committedText = (reply) =>
+    reply.emits
+      .filter((emit) => emit.type === "commit")
+      .map((emit) => emit.text)
+      .join("");
+
+  const hanjiValues = { inputMode: "tl", sokphahEnabled: true };
+  const session = createLoadedSession(JSON.stringify({ values: hanjiValues }));
+
+  // 台灣 via primary diphthong+coda (`tj5wzn5`) and medial+packed alias (`tj5wud5`).
+  for (const keys of ["tj5wzn5", "tj5wud5"]) {
+    session.disarmAutoSpace();
+    type(session, keys);
+    const committed = committedText(press(session, "Enter", "Enter"));
+    assert.equal(committed, "台灣", `keys=${keys}`);
+    assert.equal(
+      checkPracticeAnswer(committed, wordOf("台灣"), hanjiValues),
+      "match",
+    );
+  }
+
+  // 轉來 with neutral tone (`tx2lj5`).
+  session.disarmAutoSpace();
+  type(session, "tx2lj5");
+  const tngCommitted = committedText(press(session, "Enter", "Enter"));
+  assert.equal(tngCommitted, "轉來");
+  assert.equal(
+    checkPracticeAnswer(tngCommitted, wordOf("轉來"), hanjiValues),
+    "match",
+  );
+
+  // POJ romanization output mode (`inputMode: "poj"`, `sokphahEnabled: true`, `isTranslateSwapped: false`).
+  const pojValues = {
+    inputMode: "poj",
+    sokphahEnabled: true,
+    isTranslateSwapped: false,
+  };
+  session.setSettings(JSON.stringify({ values: pojValues }));
+  session.disarmAutoSpace();
+  type(session, "tj5wzn5");
+  const pojCommitted = committedText(press(session, "Enter", "Enter"));
+  assert.equal(pojCommitted, "tâi-oân");
+  assert.equal(
+    checkPracticeAnswer(pojCommitted, wordOf("台灣"), pojValues),
+    "match",
+  );
+});
+
+test("isTypingSokphah and renderPracticePrompt gate sokphahHint across output modes", () => {
+  const taiuan = wordOf("台灣");
+  const stub = (/** @type {string} */ tl) => `hint:${tl}`;
+
+  assert.equal(isTypingSokphah({}), false);
+  assert.equal(isTypingSokphah({ sokphahEnabled: true }), true);
+  assert.equal(
+    isTypingSokphah({ sokphahEnabled: true, inputMode: "poj" }),
+    true,
+  );
+  assert.equal(
+    isTypingSokphah({ sokphahEnabled: true, inputMode: "tps" }),
+    false,
+  );
+
+  // Off when Sok-phah is disabled or masked under TPS.
+  assert.equal(renderPracticePrompt(taiuan, {}, stub).sokphahHint, "");
+  assert.equal(
+    renderPracticePrompt(
+      taiuan,
+      { inputMode: "tps", sokphahEnabled: true },
+      stub,
+    ).sokphahHint,
+    "",
+  );
+  // Active for both Hanji and Romanization output modes.
+  assert.equal(
+    renderPracticePrompt(taiuan, { sokphahEnabled: true }, stub).sokphahHint,
+    "hint:tâi-uân",
+  );
+  assert.equal(
+    renderPracticePrompt(
+      taiuan,
+      { inputMode: "poj", sokphahEnabled: true, isTranslateSwapped: false },
+      stub,
+    ).sokphahHint,
+    "hint:tâi-uân",
+  );
+});
+
+test("WASM: sokphahKeyHint covers all 500 practice words and every word is reachable in Sok-phah", () => {
+  const values = { inputMode: "tl", sokphahEnabled: true };
+  const session = createLoadedSession(JSON.stringify({ values }));
+
+  for (const [tl, expected] of [
+    ["tâi-uân", "tj wzn/wud"],
+    ["liáu-āu", "lig wg"],
+    ["siàu-liân", "sig lqn/lid"],
+    ["kòo-hiong", "kw hvx/hic"],
+    ["tiong-kan", "tvx/tic kd"],
+    ["tńg--lâi", "tx lj"],
+    ["hōo--guá", "hw gz"],
+    ["tshut-lâi", "xut lj"],
+    ["tshin-tshiūnn", "xp xfl"],
+    ["án-ne", "wd ne"],
+    ["honnh", "holh/hol"],
+  ]) {
+    assert.equal(session.sokphahKeyHint(tl), expected, `tl=${tl}`);
+  }
+
+  /**
+   * Extracts tone digits per syllable from a canonical TL reading.
+   * @param {string} tl
+   * @returns {string[]}
+   */
+  const tlTones = (tl) =>
+    tl
+      .split(/[- ]+/)
+      .filter(Boolean)
+      .map((rawSyl) => {
+        let tone = "";
+        let letters = "";
+        for (const ch of rawSyl.normalize("NFC").normalize("NFD")) {
+          const code = ch.codePointAt(0) ?? 0;
+          if (code === 0x0301) tone = "2";
+          else if (code === 0x0300) tone = "3";
+          else if (code === 0x0302) tone = "5";
+          else if (code === 0x0304) tone = "7";
+          else if (code === 0x030d) tone = "8";
+          else if (code === 0x030b) tone = "9";
+          else letters += ch;
+        }
+        return tone || (/[ptkh]$/.test(letters) ? "4" : "1");
+      });
+
+  /** @type {string[]} */
+  const badHints = [];
+  /** @type {string[]} */
+  const unreachable = [];
+  const hintPattern = /^[a-z]+(\/[a-z]+)?( [a-z]+(\/[a-z]+)?)*$/;
+
+  for (const word of PRACTICE_WORDS) {
+    const reading = word.readings[0];
+    const hint = session.sokphahKeyHint(reading.tl);
+    if (!hintPattern.test(hint)) {
+      badHints.push(`${word.hanji} (${reading.tl}) -> ${JSON.stringify(hint)}`);
+      continue;
+    }
+    const tones = tlTones(reading.tl);
+    const tokens = hint.split(" ");
+    assert.equal(tokens.length, tones.length, `${word.hanji} (${reading.tl})`);
+
+    // Check both primary (index 0) and alias (index 1, when present) spellings.
+    for (const choice of [0, 1]) {
+      const hasAlias = tokens.some((tok) => tok.includes("/"));
+      if (choice === 1 && !hasAlias) {
+        continue;
+      }
+      const tonelessKeys = tokens
+        .map((tok) => {
+          const parts = tok.split("/");
+          return parts[choice] ?? parts[0];
+        })
+        .join("");
+      const tonedKeys = tokens
+        .map((tok, idx) => {
+          const parts = tok.split("/");
+          return `${parts[choice] ?? parts[0]}${tones[idx]}`;
+        })
+        .join("");
+
+      const tonelessReplies = type(session, tonelessKeys);
+      const tonelessTable = lastOf(
+        tonelessReplies.at(-1) ?? { handled: false, emits: [] },
+        "lookupTable",
+      );
+      const foundToneless = Boolean(
+        tonelessTable?.cells.some((cell) => cell.text === word.hanji),
+      );
+      cancel(session);
+
+      if (!foundToneless) {
+        const tonedReplies = type(session, tonedKeys);
+        const tonedTable = lastOf(
+          tonedReplies.at(-1) ?? { handled: false, emits: [] },
+          "lookupTable",
+        );
+        const foundToned = Boolean(
+          tonedTable?.cells.some((cell) => cell.text === word.hanji),
+        );
+        cancel(session);
+        if (!foundToned) {
+          unreachable.push(
+            `${word.hanji} (${reading.tl} -> ${tonelessKeys} / ${tonedKeys})`,
+          );
+        }
+      }
+    }
+  }
+  assert.deepEqual(badHints, []);
+  assert.deepEqual(unreachable, []);
 });
 
 test('practice.html keeps <form id="settings"> byte-identical to index.html', () => {

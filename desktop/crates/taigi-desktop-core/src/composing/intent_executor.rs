@@ -10,8 +10,8 @@ use super::{
 };
 use crate::engine;
 use crate::keys::{
-    tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
-    ComposingState, KeyEventSnapshot, ToneInputScheme, TpsKeyCapIndex,
+    sokphah_keyboard_cap_of, tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings,
+    ComposingKeyIntent, ComposingState, KeyEventSnapshot, ToneInputScheme, TpsKeyCapIndex,
 };
 use crate::platform::DesktopPlatform;
 use crate::policies;
@@ -73,6 +73,16 @@ pub trait IntentSurface: ComposingEffectExecutor {
     /// the same key; the separator Space, which has no cap, does not.
     /// Desktop TPS roadmap D6.
     fn tps_keyboard_cap_typed(&mut self, cap: TpsKeyCapIndex);
+
+    /// Focuses the passive Sok-phah candidate list (D11 Option 1) and
+    /// optionally navigates immediately.
+    fn focus_candidates(&mut self, _direction: Option<CandidateNavigation>) {}
+
+    /// Returns a focused Sok-phah candidate list to passive typing mode.
+    fn unfocus_candidates(&mut self) {}
+
+    /// A Sok-phah key was accepted: the on-screen mini keyboard flashes its cap.
+    fn sokphah_keyboard_cap_typed(&mut self, _cap: TpsKeyCapIndex) {}
 }
 
 /// Runs `intent` for the key `snapshot`. Answers whether the key was
@@ -92,6 +102,15 @@ pub fn perform_intent(
     commit_composition_left_by_mode_change(settings, manager, list, surface);
     match intent {
         ComposingKeyIntent::Input(text) => {
+            if is_sokphah(settings) {
+                surface.unfocus_candidates();
+                let mut chars = text.chars();
+                if let (Some(ch), None) = (chars.next(), chars.next()) {
+                    if let Some(cap) = sokphah_keyboard_cap_of(ch) {
+                        surface.sokphah_keyboard_cap_typed(cap);
+                    }
+                }
+            }
             manager.append(text, surface);
             flash_romanization_cap(text, settings, surface);
             refresh(settings, manager, list, surface);
@@ -154,6 +173,9 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::DeleteBackward => {
+            if is_sokphah(settings) {
+                surface.unfocus_candidates();
+            }
             manager.delete_backward(surface);
             if is_tps(settings) && !settings.is_tps_direct_candidate_window_enabled() {
                 close_open_list(list, surface);
@@ -282,6 +304,14 @@ pub fn perform_intent(
             surface.navigate(*direction);
             true
         }
+        ComposingKeyIntent::FocusCandidates(direction) => {
+            surface.focus_candidates(*direction);
+            true
+        }
+        ComposingKeyIntent::UnfocusCandidates => {
+            surface.unfocus_candidates();
+            true
+        }
         ComposingKeyIntent::OpenCandidates => {
             // An empty fetch leaves the composition up and the window shut.
             refresh(settings, manager, list, surface);
@@ -298,6 +328,9 @@ pub fn perform_intent(
             // the caret left it. Under TPS direct candidate window mode,
             // Hanji conversion is off so the list is the whole tail's
             // sentence list (as under TL / POJ) and stays up untouched.
+            if is_sokphah(settings) {
+                surface.unfocus_candidates();
+            }
             manager.move_caret(*direction, surface);
             if is_tps(settings) && !settings.is_tps_direct_candidate_window_enabled() {
                 close_open_list(list, surface);
@@ -315,7 +348,7 @@ fn flash_romanization_cap(
     settings: &SettingsDocument,
     surface: &mut impl IntentSurface,
 ) {
-    if is_tps(settings) || !settings.bool(&keys::TPS_KEYBOARD_SHOWN) {
+    if is_tps(settings) || is_sokphah(settings) || !settings.bool(&keys::TPS_KEYBOARD_SHOWN) {
         return;
     }
     if let Some(cap) = tps_keyboard_cap_of(text, settings.choice(&keys::INPUT_MODE)) {
@@ -323,11 +356,11 @@ fn flash_romanization_cap(
     }
 }
 
-/// Ends a composition a switch across TPS left behind
-/// (`ComposingManager::is_left_by_mode_change`): commits it as shown — the
-/// raw commit writes the preedit, whatever the mode now — and closes its
-/// list, so a glyph buffer never
-/// takes a Latin key, nor a romanization buffer a glyph. `perform_intent`
+/// Ends a composition left behind by a cross-family mode switch (full
+/// romanization, Sok-phah, or TPS; `ComposingManager::is_left_by_mode_change`):
+/// commits it under the settings that drew it (Hanji conversion as shown for
+/// TPS, decoded TL/POJ for Sok-phah, derived romanization for TL/POJ) and
+/// closes its list so buffers never mix alphabets. `perform_intent`
 /// runs it first for whatever reaches it, and every shell sends a keyless
 /// `Commit` through it at the start of a key, before the key is classified
 /// as idle (`ComposingManager::is_left_by_mode_change`); that covers both
@@ -340,7 +373,7 @@ fn commit_composition_left_by_mode_change(
     list: &mut CandidateSource,
     surface: &mut impl IntentSurface,
 ) -> bool {
-    if !manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE)) {
+    if !manager.is_left_by_mode_change(settings) {
         return false;
     }
     surface.disarm_composing_swallow();
@@ -373,7 +406,11 @@ pub fn pass_through_may_prepend(snapshot: &KeyEventSnapshot, settings: &Settings
         return false;
     }
     let input_mode = settings.choice(&keys::INPUT_MODE);
-    let tone_scheme: ToneInputScheme = settings.choice(&keys::TONE_INPUT_SCHEME);
+    let tone_scheme: ToneInputScheme = if settings.is_typing_sokphah() {
+        ToneInputScheme::Standard
+    } else {
+        settings.choice(&keys::TONE_INPUT_SCHEME)
+    };
     let Some(typed) = ComposingKeyIntent::document_text(snapshot, input_mode) else {
         return false;
     };
@@ -455,9 +492,16 @@ pub fn composing_key_may_swallow(
     }
     let bindings = ComposingKeyBindings::from_document(settings, platform);
     let is_showing_candidates = is_showing_candidates && bindings.is_candidate_window_enabled;
-    let may_commit = |state| {
+    let may_commit = |state, focused| {
         matches!(
-            ComposingKeyIntent::intent(snapshot, state, is_showing_candidates, &bindings, platform),
+            ComposingKeyIntent::intent_with_focus(
+                snapshot,
+                state,
+                is_showing_candidates,
+                focused,
+                &bindings,
+                platform,
+            ),
             ComposingKeyIntent::Commit
                 | ComposingKeyIntent::CommitThenInsert(_)
                 | ComposingKeyIntent::CommitThenPassThrough
@@ -466,8 +510,12 @@ pub fn composing_key_may_swallow(
                 | ComposingKeyIntent::SelectCandidateSlot { .. }
         )
     };
-    may_commit(ComposingState::Composing)
-        || (!is_showing_candidates && may_commit(ComposingState::HyphenOnly))
+    let may_commit_any_focus = |state| {
+        may_commit(state, is_showing_candidates)
+            || (is_showing_candidates && settings.is_typing_sokphah() && may_commit(state, false))
+    };
+    may_commit_any_focus(ComposingState::Composing)
+        || (!is_showing_candidates && may_commit_any_focus(ComposingState::HyphenOnly))
 }
 
 /// Whether a picked `symbol` (`insert_symbol`) would take an armed auto
@@ -577,6 +625,10 @@ fn is_tps(settings: &SettingsDocument) -> bool {
     settings.choice(&keys::INPUT_MODE) == InputMode::Tps
 }
 
+fn is_sokphah(settings: &SettingsDocument) -> bool {
+    settings.is_typing_sokphah()
+}
+
 /// Commits the candidate behind cell `cell`, in the cell's own script or
 /// (`flip`) the other one; the engine resolves what that script writes and
 /// whether it earns the auto space. No cell (no list, an index past it)
@@ -613,9 +665,12 @@ fn commit_candidate(
                 close_list(list, surface);
             }
         }
-        CandidateCommitOutcome::Nailed { refetch: true }
-        | CandidateCommitOutcome::Ignored
-        | CandidateCommitOutcome::Unavailable => refresh(settings, manager, list, surface),
+        CandidateCommitOutcome::Nailed { refetch: true } => {
+            refresh(settings, manager, list, surface);
+        }
+        CandidateCommitOutcome::Ignored | CandidateCommitOutcome::Unavailable => {
+            refresh(settings, manager, list, surface)
+        }
     }
 }
 

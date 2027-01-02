@@ -10,6 +10,7 @@ import {
 } from "./inspector.js";
 import { Learning } from "./learning.js";
 import { createSession, dictionaries, keepForOffline } from "./loader.js";
+import { renderPreedit } from "./panel.js";
 import { hostPlatform } from "./platform.js";
 import { emptyDocument, parseStored, STORAGE_KEY } from "./settings.js";
 import { Sidebar } from "./sidebar.js";
@@ -288,7 +289,15 @@ function showControls() {
       continue;
     }
     const shownValue =
-      control.name === "displayLanguage" ? pageLanguage(value) : value;
+      control.name === "displayLanguage"
+        ? pageLanguage(value)
+        : control.name === "inputMode"
+          ? value === "tps"
+            ? "tps"
+            : values.sokphahEnabled === true
+              ? "sh"
+              : value
+          : value;
     const options = Array.from(control.options);
     const shown =
       (shownValue == null
@@ -308,6 +317,12 @@ function showControls() {
   const mode = inputModeControl?.value;
   if (tpsShownControl) {
     tpsShownControl.disabled = mode !== "tps";
+  }
+  const toneSchemeControl = /** @type {HTMLSelectElement | null} */ (
+    form.elements.namedItem("toneInputScheme")
+  );
+  if (toneSchemeControl) {
+    toneSchemeControl.disabled = mode === "tps" || mode === "sh";
   }
   // The writing page's rule (`settings.js`, `allows_output_both_scripts`).
   const bracketsControl = /** @type {HTMLInputElement | null} */ (
@@ -334,7 +349,30 @@ function showControls() {
  * @returns {void}
  */
 function writeSetting(name, value) {
-  state.values[name] = value;
+  if (name === "inputMode") {
+    const storedMode =
+      state.values.inputMode === "poj" || state.values.inputMode === "tps"
+        ? state.values.inputMode
+        : "tl";
+    const lastRoman =
+      state.values.lastRomanizationMode === "poj" ? "poj" : "tl";
+    if (value === "sh") {
+      if (storedMode === "tps") {
+        state.values.inputMode = lastRoman;
+      }
+      state.values.sokphahEnabled = true;
+    } else if (value === "tps") {
+      if (storedMode !== "tps") {
+        state.values.lastRomanizationMode = storedMode;
+      }
+      state.values.inputMode = "tps";
+    } else {
+      state.values.inputMode = value === "poj" ? "poj" : "tl";
+      state.values.sokphahEnabled = false;
+    }
+  } else {
+    state.values[name] = value;
+  }
   state.revision = (state.revision ?? 0) + 1;
   const json = JSON.stringify(state);
   try {
@@ -534,17 +572,11 @@ function call(action) {
 /**
  * @param {string} text
  * @param {number} caret
+ * @param {readonly number[]} [boundaries]
  * @returns {void}
  */
-function showPreedit(text, caret) {
-  const characters = Array.from(text);
-  const mark = document.createElement("span");
-  mark.textContent = "|";
-  preedit.replaceChildren(
-    characters.slice(0, caret).join(""),
-    mark,
-    characters.slice(caret).join(""),
-  );
+function showPreedit(text, caret, boundaries = []) {
+  renderPreedit(preedit, text, caret, boundaries);
   preedit.hidden = text.length === 0;
 }
 
@@ -620,7 +652,7 @@ function clearComposition() {
 function applyEmit(emit) {
   switch (emit.type) {
     case "preedit":
-      showPreedit(emit.text, emit.caret);
+      showPreedit(emit.text, emit.caret, emit.boundaries);
       break;
     case "clearPreedit":
       clearPreedit();

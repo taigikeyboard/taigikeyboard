@@ -7,7 +7,9 @@ use taigi_desktop_core::candidates::{
     CandidateMetrics, CellLayer, ExpandableAxis, ExpandableDisplayMode, ExpandableListModel,
     ExpandableModeChange, ModeTransition, Rect, Track,
 };
-use taigi_desktop_core::keys::{telex_guide_rows, tps_keyboard_rows, LanguageMode};
+use taigi_desktop_core::keys::{
+    sokphah_keyboard_rows, telex_guide_rows, tps_keyboard_rows, LanguageMode,
+};
 use taigi_desktop_core::session::{Emit, ListSelection, LookupTableContent};
 use taigi_desktop_core::settings::InputMode;
 use taigi_desktop_core::strings::{StringKey, StringResolver};
@@ -43,6 +45,8 @@ pub(crate) enum WireEmit<'a> {
     Preedit {
         text: &'a str,
         caret: u32,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        boundaries: Vec<u32>,
     },
     ClearPreedit,
     Commit {
@@ -77,6 +81,10 @@ pub(crate) enum WireEmit<'a> {
     OpenSettings,
     ToggleTpsKeyboard,
     TpsKeyboardCapTyped {
+        row: usize,
+        cap: usize,
+    },
+    SokphahKeyboardCapTyped {
         row: usize,
         cap: usize,
     },
@@ -330,6 +338,7 @@ pub(crate) struct WirePage {
     /// The width the row's cells keep, 0 for none: a list that runs past one
     /// page keeps one width from page to page and list to list.
     min_width: u32,
+    lead_cell_is_unkeyed: bool,
 }
 
 /// How the page draws the list on screen: from `ExpandableListModel`, or one
@@ -348,6 +357,7 @@ pub(crate) fn wire_list(selection: &ListSelection) -> WireList {
                 start,
                 end,
                 min_width: selection.content_floor(),
+                lead_cell_is_unkeyed: selection.lead_cell_is_unkeyed(),
             })
         }
     }
@@ -391,6 +401,48 @@ pub(crate) fn tps_rows_json() -> String {
     serde_json::to_string(&rows).unwrap_or_else(|_| String::from("[]"))
 }
 
+/// One row of the Sok-phah mini keyboard hint panel: `indent` in key widths.
+#[derive(Debug, Serialize)]
+pub(crate) struct WireSokphahRow {
+    indent: f32,
+    caps: Vec<WireSokphahCap>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WireSokphahCap {
+    label: char,
+    key: char,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    initial: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vowel: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    coda: Option<&'static str>,
+}
+
+/// The Sok-phah mini keyboard rows, as JSON.
+pub(crate) fn sokphah_rows_json() -> String {
+    let rows: Vec<WireSokphahRow> = sokphah_keyboard_rows()
+        .into_iter()
+        .map(|row| WireSokphahRow {
+            indent: row.indent,
+            caps: row
+                .caps
+                .into_iter()
+                .map(|cap| WireSokphahCap {
+                    label: cap.label,
+                    key: cap.key,
+                    initial: cap.initial,
+                    vowel: cap.vowel,
+                    coda: cap.coda,
+                })
+                .collect(),
+        })
+        .collect();
+    serde_json::to_string(&rows).unwrap_or_else(|_| String::from("[]"))
+}
+
 /// The Telex guide's card: the scheme's name over the key table, as the
 /// macOS card draws it (`TelexGuidePanel.makePanel`).
 #[derive(Debug, Serialize)]
@@ -429,8 +481,8 @@ pub(crate) fn telex_guide_json(strings: &StringResolver) -> String {
 struct WireModeLine {
     is_english: bool,
     mode: &'static str,
-    /// The input script Taigi mode types.
-    script: &'static str,
+    /// The input script Taigi mode types (with `· Sok-phah` when active).
+    script: String,
     /// The mode a Shift tap goes to.
     other: &'static str,
 }
@@ -441,11 +493,21 @@ pub(crate) fn mode_line_json(
     strings: &StringResolver,
     language: LanguageMode,
     input_mode: InputMode,
+    is_sokphah: bool,
 ) -> String {
+    let script = if is_sokphah && input_mode != InputMode::Tps {
+        format!(
+            "{} · {}",
+            strings.resolve(input_mode.label_key()),
+            strings.resolve(StringKey::SettingsSokPhahMode)
+        )
+    } else {
+        strings.resolve(input_mode.label_key()).to_owned()
+    };
     let line = WireModeLine {
         is_english: language.is_english(),
         mode: strings.resolve(language.flash_label_key()),
-        script: strings.resolve(input_mode.label_key()),
+        script,
         other: strings.resolve(language.toggled().flash_label_key()),
     };
     // Strings and a bool: this cannot fail.
@@ -464,11 +526,13 @@ pub(crate) fn wire_emit<'a>(
     mode: &'a ModeText,
     list: Option<WireList>,
     lengths: WireLengths,
+    preedit_boundaries: Vec<u32>,
 ) -> WireEmit<'a> {
     match emit {
         Emit::Preedit { text, caret } => WireEmit::Preedit {
             text,
             caret: *caret,
+            boundaries: preedit_boundaries,
         },
         Emit::ClearPreedit => WireEmit::ClearPreedit,
         Emit::Commit(text) => WireEmit::Commit { text },
@@ -518,6 +582,10 @@ pub(crate) fn wire_emit<'a>(
             row: index.row,
             cap: index.cap,
         },
+        Emit::SokphahKeyboardCapTyped(index) => WireEmit::SokphahKeyboardCapTyped {
+            row: index.row,
+            cap: index.cap,
+        },
     }
 }
 
@@ -528,7 +596,7 @@ mod tests {
     use taigi_desktop_core::keys::TpsKeyCapIndex;
     use taigi_desktop_core::strings::DisplayLanguage;
 
-    fn json(emit: Emit) -> String {
+    fn json_with_boundaries(emit: Emit, boundaries: Vec<u32>) -> String {
         let mode = ModeText {
             symbol: "台",
             label: "label".to_owned(),
@@ -536,7 +604,11 @@ mod tests {
         let lengths = WireLengths::from(&crate::layout::page_lengths(
             &taigi_desktop_core::settings::SettingsDocument::default(),
         ));
-        serde_json::to_string(&wire_emit(&emit, &mode, None, lengths)).unwrap()
+        serde_json::to_string(&wire_emit(&emit, &mode, None, lengths, boundaries)).unwrap()
+    }
+
+    fn json(emit: Emit) -> String {
+        json_with_boundaries(emit, Vec::new())
     }
 
     #[test]
@@ -551,6 +623,16 @@ mod tests {
                 caret: 1
             }),
             r#"{"type":"preedit","text":"a","caret":1}"#
+        );
+        assert_eq!(
+            json_with_boundaries(
+                Emit::Preedit {
+                    text: "tj5wzn5".to_owned(),
+                    caret: 7
+                },
+                vec![3],
+            ),
+            r#"{"type":"preedit","text":"tj5wzn5","caret":7,"boundaries":[3]}"#
         );
         assert_eq!(json(Emit::ClearPreedit), r#"{"type":"clearPreedit"}"#);
         assert_eq!(
@@ -587,6 +669,13 @@ mod tests {
             json(Emit::TpsKeyboardCapTyped(TpsKeyCapIndex { row: 1, cap: 2 })),
             r#"{"type":"tpsKeyboardCapTyped","row":1,"cap":2}"#
         );
+        assert_eq!(
+            json(Emit::SokphahKeyboardCapTyped(TpsKeyCapIndex {
+                row: 3,
+                cap: 2
+            })),
+            r#"{"type":"sokphahKeyboardCapTyped","row":3,"cap":2}"#
+        );
     }
 
     #[test]
@@ -615,5 +704,15 @@ mod tests {
         );
         assert_eq!(rows[0]["caps"][0]["glyph"], first.glyph);
         assert_eq!(rows[1]["indent"], 0.5);
+    }
+
+    #[test]
+    fn the_sokphah_rows_are_the_cores() {
+        let rows: serde_json::Value = serde_json::from_str(&sokphah_rows_json()).unwrap();
+        let shared = sokphah_keyboard_rows();
+        assert_eq!(rows.as_array().unwrap().len(), shared.len());
+        assert_eq!(rows[3]["caps"][2]["label"], "C");
+        assert_eq!(rows[3]["caps"][2]["key"], "c");
+        assert_eq!(rows[3]["caps"][2]["initial"], "ts");
     }
 }

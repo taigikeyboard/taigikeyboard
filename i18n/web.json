@@ -1707,6 +1707,17 @@
         "ja": "読みを表示"
       }
     },
+    "practiceShowSokphahHint": {
+      "comment": "Checkbox toggling the space-separated toneless Sok-phah key hint beneath the reading hint while Sok-phah is active.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": {
+        "hanji": "顯示速拍揤鈕",
+        "tailo": "Hián-sī Sok-phah tshi̍h-liú",
+        "poj": "Hián-sī Sok-phah chhi̍h-liú",
+        "en": "Show Sok-phah keys",
+        "ja": "速拍キーを表示"
+      }
+    },
     "practiceSkip": {
       "comment": "Button that skips the current word and moves to the next.",
       "scope": { "platforms": ["web"], "surfaces": ["host"] },

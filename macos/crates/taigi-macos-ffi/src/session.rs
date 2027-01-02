@@ -110,7 +110,7 @@ impl Session {
                 // the new mode's first (`commit_composition_left_by_mode_change`,
                 // which `perform_intent` runs first: the `Commit` itself then
                 // finds nothing left). Keyless, as on Windows and Linux.
-                if manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE)) {
+                if manager.is_left_by_mode_change(&settings) {
                     let no_key = KeyEventSnapshot::default();
                     perform_intent(
                         &ComposingKeyIntent::Commit,
@@ -297,7 +297,7 @@ impl Session {
                 if !settings.is_tps_manual_conversion_enabled()
                     || !manager.is_composing()
                     || !manager.is_tps_composition()
-                    || manager.is_left_by_mode_change(settings.choice(&keys::INPUT_MODE))
+                    || manager.is_left_by_mode_change(&settings)
                     || manager.display_caret_utf16() == 0
                 {
                     return false;

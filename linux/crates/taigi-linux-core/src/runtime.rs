@@ -130,6 +130,7 @@ impl Runtime {
             system_locale: Box::new(system_locale),
             platform: taigi_linux_platform::DESKTOP_PLATFORM,
             clock: Arc::new(SystemClock),
+            sh_preedit_syllable_spaces: false,
         });
         Self {
             shared,

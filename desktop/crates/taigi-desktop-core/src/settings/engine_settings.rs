@@ -5,9 +5,9 @@
 
 use super::choices::SettingChoice;
 
-/// What the user types: one of the two romanizations, or TPS (方音符號), which
-/// is not a romanization — its keys type glyphs on the Dachen-based layout
-/// (`keys/tps_layout.rs`, `docs/architecture/desktop-tps-roadmap.md`).
+/// What the user types: one of the two romanizations, or TPS (方音符號).
+/// Sok-phah (速拍) is an orthogonal toggle (`keys::IS_SOKPHAH_ENABLED`) over
+/// Tâi-lô / Pe̍h-ōe-jī (`docs/architecture/shorthand-input-roadmap.md` D12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InputMode {
     Tl,
@@ -25,13 +25,7 @@ impl InputMode {
         }
     }
 
-    /// Whether a change from `self` to `other` enters or leaves TPS — where
-    /// the raw buffer changes alphabet, so a composition cannot carry over.
-    pub(crate) fn crosses_tps(self, other: Self) -> bool {
-        (self == Self::Tps) != (other == Self::Tps)
-    }
-
-    /// The `AppConfig.input_mode` wire spelling.
+    /// The `AppConfig.input_mode` wire spelling for non-Sok-phah requests.
     pub fn wire(self) -> &'static str {
         self.raw()
     }
@@ -148,8 +142,10 @@ pub fn next_input_mode(
             .unwrap_or(last_romanization)
             .other()
             .input_mode(),
-        (InputModeRequest::ToggleTps, Some(_)) => InputMode::Tps,
-        (InputModeRequest::ToggleTps, None) => last_romanization.input_mode(),
+        (InputModeRequest::ToggleTps, _) if current == InputMode::Tps => {
+            last_romanization.input_mode()
+        }
+        (InputModeRequest::ToggleTps, _) => InputMode::Tps,
     }
 }
 
@@ -457,6 +453,16 @@ pub struct EngineSettings {
     /// (resolved against the request clock via
     /// `SettingsDocument::engine_settings_at`). False by default.
     pub is_learning_paused: bool,
+    /// Effective Sok-phah (速拍) shorthand toggle: active only when
+    /// `input_mode != InputMode::Tps` (`SettingsDocument::is_typing_sokphah`,
+    /// roadmap D12). `engine/bridge.rs` translates `(input_mode,
+    /// is_sokphah_enabled)` to wire `input_mode = "sh"` + `prefer_poj_output`.
+    pub is_sokphah_enabled: bool,
+    /// Host-capability opt-in (`RuntimeParts::sh_preedit_syllable_spaces`):
+    /// inserts ASCII syllable spaces in Sok-phah preedit display for native
+    /// single-string marked-text hosts (#1607). Defaults `false` (Web uses CSS
+    /// zero-character `.preedit-gap`).
+    pub sh_preedit_syllable_spaces: bool,
 }
 
 impl EngineSettings {
@@ -495,6 +501,8 @@ impl EngineSettings {
             is_han_lo_auto_space_enabled: false,
             is_han_lo_in_word_hyphen_enabled: false,
             is_learning_paused: false,
+            is_sokphah_enabled: false,
+            sh_preedit_syllable_spaces: false,
         }
     };
 }
@@ -721,10 +729,7 @@ mod tests {
     }
 
     #[test]
-    fn crossing_tps_is_entering_or_leaving_it() {
-        assert!(InputMode::Tl.crosses_tps(InputMode::Tps));
-        assert!(InputMode::Tps.crosses_tps(InputMode::Poj));
-        assert!(!InputMode::Tl.crosses_tps(InputMode::Poj));
-        assert!(!InputMode::Tps.crosses_tps(InputMode::Tps));
+    fn input_mode_rejects_retired_sh_raw_spelling() {
+        assert_eq!(InputMode::from_raw("sh"), None);
     }
 }
