@@ -26,7 +26,25 @@ ALIASES = """好 ho ho
 王梨 onglai onglai
 弓蕉 kintsio kinchio
 鳥鼠 niautshi niauchhi
-跤踏車 khatahtshia khatahchhia"""
+跤踏車 khatahtshia khatahchhia
+笑 tshio chhio
+笑咍咍 tshiohaihai chhiohaihai
+笑微微 tshiobibi chhiobibi
+微微仔笑 bibiatshio bibiachhio
+好笑 hotshio hochhio
+拜託 paithok paithok
+可憐 kholian kholian
+感動 kamtong kamtong
+白目 pehbak pehbak
+古意 kooi kooi
+天使 thinnsai thinnsai
+無奈 bonai bonai
+厲害 lihai lihai
+歹勢 phainnse phainnse
+愛心 aisim aisim
+心 sim sim
+愛 ai ai
+讚 tsan chan"""
 
 
 def generate():
@@ -38,7 +56,18 @@ def generate():
                 if re.fullmatch(r"[㐀-鿿𠀀-𲎯]+", word) and emoji["base"] not in words[word]:
                     words[word].append(emoji["base"])
     # Preserve the initial demonstration's ordering where several glyphs match.
-    for word, order in {"歡喜": ["🎉", "✨", "😄"], "頂面": ["🔝", "⬆️"]}.items():
+    priority = {
+        "歡喜": ["🎉", "✨", "😄"],
+        "頂面": ["🔝", "⬆️"],
+        "笑": ["😂", "🤣", "😆", "😄"],
+        "好笑": ["🤣", "😂"],
+        "感動": ["🥹"],
+        "拜託": ["🥺", "🙏"],
+        "愛心": ["❤️", "🩷", "🤍", "💕"],
+        "無奈": ["🙄"],
+        "天使": ["😇"],
+    }
+    for word, order in priority.items():
         words[word].sort(key=lambda s: order.index(s) if s in order else len(order))
     lines = [["word", word, *values[:8]] for word, values in sorted(words.items())]
     source = ROOT / "dictionary/sources/official/kautian/data/kautian.csv"

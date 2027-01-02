@@ -127,6 +127,26 @@ mod tests {
     }
 
     #[test]
+    fn expressive_keywords_are_reachable() {
+        for (code, symbol) in [
+            ("paithok", "🥺"),
+            ("kamtong", "🥹"),
+            ("pehbak", "🙄"),
+            ("kooi", "😇"),
+            ("hotshio", "🤣"),
+            ("lihai", "🤩"),
+            ("aisim", "🤍"),
+        ] {
+            let picks = suggestions(code, InputMode::Tl, code.len() as u32, &[]);
+            assert!(picks.iter().any(|c| c.display_text == symbol), "{code}");
+        }
+        let picks = suggestions("hochhio", InputMode::Poj, 7, &[]);
+        assert_eq!(picks[0].display_text, "🤣");
+        assert!(!INDEX.contains_key(&("word", "台灣")));
+        assert!(!INDEX.contains_key(&("word", "臺灣")));
+    }
+
+    #[test]
     fn match_and_preserve_ids() {
         for (raw, mode) in [
             ("huannhi", InputMode::Tl),
