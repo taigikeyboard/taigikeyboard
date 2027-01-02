@@ -25,19 +25,22 @@ The goal is typing at least as fast as RIME with the
 [rime-phah-taibun](https://github.com/soanseng/rime-phah-taibun) scheme, the
 other open-source Taigi input method. The limit is RIME's own time; § Reading the result says what is marked.
 
-| What | Limit | RIME on the three runners |
+| What | Limit | RIME's nine results |
 |---|---|---|
-| Engine, p95 | 4.6 ms | 3.4, 4.6, 5.8 |
-| Engine, slowest key | 11.9 ms | 9.1, 11.9, 14.5 |
-| Key to screen, p95 | 16.1 ms | 11.9, 16.1, 20.3 |
-| Key to screen, slowest key | 28.8 ms | 19.4, 28.8, 37.7 |
-| Startup | 41 ms | 32, 41, 51 |
-| CPU | 2.3 % | 1.7, 2.3, 3.0 |
-| Memory | 49 MB | 48, 49, 51 |
+| Engine, p95 | 5.6 ms | 3.4, 4.6, 4.8, 5.0, 5.6, 5.8, 5.9, 6.6, 7.3 |
+| Engine, slowest key | 13.8 ms | 9.1, 11.9, 12.3, 12.4, 13.8, 14.3, 14.5, 15.2, 18.3 |
+| Key to screen, p95 | 17.6 ms | 11.9, 15.6, 15.6, 16.1, 17.6, 20.1, 20.1, 20.3, 22.0 |
+| Key to screen, slowest key | 30.3 ms | 19.4, 26.3, 27.4, 28.8, 30.3, 34.4, 34.8, 37.7, 43.2 |
+| Startup | 41 ms | 32, 39, 39, 41, 41, 51, 51, 51, 51 |
+| CPU | 2.4 % | 1.7, 2.3, 2.3, 2.3, 2.4, 2.8, 2.9, 3.0, 3.3 |
+| Memory | 49 MB | 48.4, 48.4, 48.4, 48.4, 48.5, 48.5, 48.5, 48.7, 50.6 |
 
-Measured on 2027-01-01 (run 53150461228): librime 1.19.0 and the scheme's
-v1.2.4, each speed at RIME's slowest input method, and the limit is the middle
-runner. Only a new measurement of RIME changes a limit, never a slowdown of ours.
+Measured on 2027-01-01 and 2027-01-02 in three runs of three runners each:
+53150461228 and 53293716961 with librime 1.19.0, 53302471321 with 1.19.2, all
+with the scheme's v1.2.4. The two librime versions are as fast on the same
+processor. Each speed is at RIME's slowest input method, and the limit is the
+middle result, memory rounded up. Only a new measurement of RIME changes a limit, never a slowdown
+of ours.
 
 To measure again, by hand and when there is time: run the workflow on a branch
 with `baseline` ticked. It builds the newest release of librime and of the
@@ -93,7 +96,7 @@ group times the text alone.
 
 - 🟢 is normal: as fast as RIME, or slower by no more than the error of the measurement. 🟡 is slower than that, and a `>` stands before the number. ⚪ is a platform without a result. It is a reference, not a contest.
 - The error is 20 % of the limit (`TOLERANCE` in `tools/typing_latency_report.py`), and nothing for memory, which hardly moves. It covers the usual spread of the hosted runners, not the slowest one: over the nine results of RIME in runs 53150461228, 53293716961 and 53302471321, the 90th percentile is 15 to 29 % over the middle, depending on the measure, and the worst 43 %. The price is that a slowdown of ours inside it is not marked.
-- The limits are the same on every platform that has them and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
+- The limits are the same on every platform that has them and the hosted runners differ: the slowest of the nine took about twice as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
 - The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
 - When a result is over, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.
 
