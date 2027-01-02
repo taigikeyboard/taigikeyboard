@@ -64,7 +64,7 @@ final class ComposingManagerTests: XCTestCase {
         manager.startComposing(with: "ka")
         spy.effects.removeAll()
         XCTAssertTrue(manager.moveCaret(.left))
-        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1)])
+        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1), .refreshCandidates])
         manager.appendCharacter("h")
         XCTAssertEqual(manager.rawInput, "kha")
         manager.deleteBackward()
