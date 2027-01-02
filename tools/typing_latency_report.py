@@ -19,9 +19,9 @@ from pathlib import Path
 
 # A reference, not a contest: no cross and no warning sign.
 NORMAL, SLOWER, MISSING = "🟢", "🟡", "⚪"
-# The error of a measurement: hosted runners differ in speed, and of nine runs of
-# RIME the slow ones were 15 to 29% over the middle in time and processor use.
-# Memory hardly moved (docs/architecture/typing-latency.md § Reading the result).
+# The error of a measurement, for hosted runners differ in speed: the 90th
+# percentile of nine results of RIME is 15 to 29% over their middle, by measure,
+# and the worst 43%. Memory hardly moves (docs/architecture/typing-latency.md § Reading the result).
 TOLERANCE = 1.2
 EXACT = {"memory_mb"}
 GROUPS = {"tl": "TL", "tl-digits": "TL with tone numbers", "poj": "POJ", "tps": "Bopomofo (TPS)"}
@@ -43,7 +43,7 @@ def heading(name: str, measure: str, limits: Numbers) -> str:
 
 def is_late(measure: str, values: Numbers, limits: Numbers) -> bool:
     """Whether the value is over its limit by more than the error of the measurement."""
-    return measure in limits and values[measure] >= limits[measure] * (1 if measure in EXACT else TOLERANCE)
+    return measure in limits and values[measure] > limits[measure] * (1 if measure in EXACT else TOLERANCE)
 
 
 def mark(measures: Iterable[str], values: Numbers, limits: Numbers) -> str:
@@ -73,8 +73,9 @@ def markdown(report: dict) -> str:
     """The run's summary of one platform."""
     budget = report["budget_ms"]
     target = "engine" if "resource_budget" in report else "key to screen"
+    rule = f" {SLOWER} is more than {TOLERANCE - 1:.0%} over RIME{', any amount for memory' if 'resource_budget' in report else ''}." if budget else ""
     lines = [f"### Performance report: {report['name']}, {target}", "",
-             f"Milliseconds per key, {report['rounds']} rounds." + (f" {SLOWER} is more than {TOLERANCE - 1:.0%} over RIME." if budget else ""), "",
+             f"Milliseconds per key, {report['rounds']} rounds.{rule}", "",
              f"| | Input | Keys | Half of keys | {heading('95%', 'p95', budget)} | 99% of keys | {heading('Slowest', 'max', budget)} |",
              "|---|---|---:|---:|---:|---:|---:|"]
     for row in report["groups"]:

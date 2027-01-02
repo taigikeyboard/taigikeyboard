@@ -23,7 +23,7 @@ make typing-latency PLATFORM=web-ui ROUNDS=1  # or macos-ui, after `make macos-l
 
 The goal is typing at least as fast as RIME with the
 [rime-phah-taibun](https://github.com/soanseng/rime-phah-taibun) scheme, the
-other open-source Taigi input method. A result passes when it is under RIME's.
+other open-source Taigi input method. The limit is RIME's own time; § Reading the result says what is marked.
 
 | What | Limit | RIME on the three runners |
 |---|---|---|
@@ -92,7 +92,7 @@ group times the text alone.
 ## Reading the result
 
 - 🟢 is normal: as fast as RIME, or slower by no more than the error of the measurement. 🟡 is slower than that, and a `>` stands before the number. ⚪ is a platform without a result. It is a reference, not a contest.
-- The error is 20 % of the limit (`TOLERANCE` in `tools/typing_latency_report.py`), and nothing for memory, which hardly moves. In nine runs of RIME on hosted runners (53150461228, 53293716961, 53302471321) the slow ones were 15 to 29 % over the middle. The price is that a slowdown of ours inside it is not marked.
+- The error is 20 % of the limit (`TOLERANCE` in `tools/typing_latency_report.py`), and nothing for memory, which hardly moves. It covers the usual spread of the hosted runners, not the slowest one: over the nine results of RIME in runs 53150461228, 53293716961 and 53302471321, the 90th percentile is 15 to 29 % over the middle, depending on the measure, and the worst 43 %. The price is that a slowdown of ours inside it is not marked.
 - The limits are the same on every platform that has them and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
 - The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
 - When a result is over, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.

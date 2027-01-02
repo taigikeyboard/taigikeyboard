@@ -58,7 +58,7 @@ FAST_KEYS_PER_SECOND = 10
 # One round: writes the result of `typing_latency` to the path it is given.
 Round = Callable[[Path], None]
 
-# What a passing result stays under: RIME's own times, the middle of three hosted
+# What a result is marked against: RIME's own times, the middle of three hosted
 # Linux runs (docs/architecture/typing-latency.md § The limits). Only a new
 # measurement of RIME changes them.
 ENGINE_MS = {"p95": 4.6, "max": 11.9}
