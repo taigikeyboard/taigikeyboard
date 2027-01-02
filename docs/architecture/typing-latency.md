@@ -93,6 +93,7 @@ group times the text alone.
 ## Not covered
 
 - The UI of Linux, Windows, iOS and Android: drawing the keyboard and the candidate window, and the platform code around the engine (TSF, Swift, Kotlin, Fcitx5, IBus).
+- macOS ordering the candidate window out. A key that hides the window makes it see-through, which is timed; the window leaves the screen list once the key is done, and the input method waits about 10 ms for the window server there.
 - The host application's own time, the macOS window server, the browser's compositor and the display.
 - Next-word prediction, which the phone apps ask for after a word.
 - Large user data: every round starts with empty stores, so slowness that grows with learned words or a custom dictionary does not show.

@@ -168,7 +168,7 @@ final class CandidatePanel: CandidatePresenter {
         }
         guard !affected.isEmpty else { return }
         for (layout, cached) in affected {
-            cached.clear()
+            cached.discard()
             cached.stopReusingCells()
             panels[layout] = nil
             if cached === panel {
@@ -208,13 +208,13 @@ final class CandidatePanel: CandidatePresenter {
         let metrics = settings.candidateMetrics.arranged(layout.cellArrangement)
         var target = panels[layout]
         if let cached = target, cached.configuredMetrics != metrics {
-            cached.clear()
+            cached.discard()
             target = nil
         }
         let resolved = target ?? makePanel(for: layout, style: style, metrics: metrics)
         panels[layout] = resolved
         if let previous = panel, previous !== resolved {
-            previous.clear()
+            previous.discard()
         }
         panel = resolved
         return resolved

@@ -77,6 +77,9 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
     /// size mid-navigation re-place it against the same caret.
     private(set) var lastCaretRect: CGRect = .zero
 
+    /// Hidden but not ordered out yet (`hide()`); a show in between cancels it.
+    private var isOrderOutPending = false
+
     private var accentObserver: (any NSObjectProtocol)?
 
     private(set) var didDrag = false
@@ -256,6 +259,8 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         level = NSWindow.Level(rawValue: Int(hostWindowLevel) + 1)
         updateCorners()
         syncTheme()
+        isOrderOutPending = false
+        alphaValue = 1
         // `orderFront(nil)` is documented to do nothing for an application
         // that is not active, which an input method never is.
         orderFrontRegardless()
@@ -289,9 +294,31 @@ class CandidateBasePanel: NSPanel, CandidateWindowDragging {
         )
     }
 
+    /// Takes the window off the screen: see-through now, with the key that hid
+    /// it, and ordered out once that key is done. `orderOut` waits for the
+    /// window server, most of a display frame, and the host would wait with it
+    /// for the text the key commits.
     func hide() {
-        orderOut(nil)
         lastCaretRect = .zero
+        guard !isOrderOutPending else { return }
+        alphaValue = 0
+        isOrderOutPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, isOrderOutPending else { return }
+            orderOut(nil)
+        }
+    }
+
+    /// Empties the window and orders it out at once, for one that is about to
+    /// be let go.
+    final func discard() {
+        clear()
+        orderOut(nil)
+    }
+
+    override func orderOut(_ sender: Any?) {
+        isOrderOutPending = false
+        super.orderOut(sender)
     }
 
     // MARK: - Dragging
