@@ -126,7 +126,7 @@ export class Session {
    */
   tpsKeyPress(glyph: string): string;
   /**
-   * The TPS key panel's rows, JSON. They never change, so once is enough.
+   * The TPS key panel's rows, JSON. Redrawn when settings change.
    */
   tpsKeyboardRows(): string;
   /**

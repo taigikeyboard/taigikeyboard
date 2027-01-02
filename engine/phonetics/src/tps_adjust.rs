@@ -313,18 +313,110 @@ pub fn manual_convert(ch: char) -> Option<char> {
 /// intact. When `include_inn_variant` is `false` (default), `ㄧ ↔ ㆪ` and
 /// `ㆳ` (the duplicate encoding of `ㆪ`, [`crate::fold_tps_glyph_alias`])
 /// converts to `ㄧ` without being written; when `true`, `ㄧ → ㆪ → ㆳ → ㄧ`.
+/// Per-rule bitmask for swapped-bopomofo-keys manual conversion.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TpsManualConvertSwapRules {
+    /// `z` (`ㆷ` → `ㆠ`): `ㄅ→ㆠ→ㆴ→ㄅ` becomes `ㄅ↔ㆴ` (`ㆠ` unmapped).
+    pub swap_b: bool,
+    /// `g` (`ㆵ` → `ㆣ`): `ㄍ→ㆣ→ㆻ→ㄍ` becomes `ㄍ↔ㆻ` (`ㆣ` unmapped).
+    pub swap_g: bool,
+    /// `b` (`ㆻ` → `ㆡ`): removes `ㄗ↔ㆡ`.
+    pub swap_dz: bool,
+    /// `t` (`ㆴ` → `ㆢ`): removes `ㄐ↔ㆢ`.
+    pub swap_j: bool,
+    /// `p` (`ㄣㆬ` → `ㆰ`): adds `ㄇ↔ㆬ`, `ㄋ↔ㄣ`; removes `ㄢ↔ㆰ`, `ㄣ↔ㆬ`.
+    pub swap_am: bool,
+    /// `'` (`、` → `ㆱ`): removes `ㆲ↔ㆱ`.
+    pub swap_om: bool,
+    /// `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ`: removes `ㄎ↔ㄫ`, `ㆭ↔ㄥ`; adds `ㄫ→ㆭ→ㄥ→ㄫ`.
+    pub swap_ng: bool,
+}
+
+impl TpsManualConvertSwapRules {
+    /// All standalone-key swap rules disabled (default TPS manual conversion table).
+    pub const NONE: Self = Self {
+        swap_b: false,
+        swap_g: false,
+        swap_dz: false,
+        swap_j: false,
+        swap_am: false,
+        swap_om: false,
+        swap_ng: false,
+    };
+
+    /// All seven standalone-key swap rules enabled.
+    pub const ALL: Self = Self {
+        swap_b: true,
+        swap_g: true,
+        swap_dz: true,
+        swap_j: true,
+        swap_am: true,
+        swap_om: true,
+        swap_ng: true,
+    };
+
+    /// Decodes a `TpsManualConvert.swap_rules_mask` bitmask into rule flags.
+    pub const fn from_mask(mask: u32) -> Self {
+        Self {
+            swap_b: (mask & (1 << 0)) != 0,
+            swap_g: (mask & (1 << 1)) != 0,
+            swap_dz: (mask & (1 << 2)) != 0,
+            swap_j: (mask & (1 << 3)) != 0,
+            swap_am: (mask & (1 << 4)) != 0,
+            swap_om: (mask & (1 << 5)) != 0,
+            swap_ng: (mask & (1 << 6)) != 0,
+        }
+    }
+
+    /// Encodes the rule flags into a `TpsManualConvert.swap_rules_mask` bitmask.
+    pub const fn to_mask(self) -> u32 {
+        (if self.swap_b { 1 << 0 } else { 0 })
+            | (if self.swap_g { 1 << 1 } else { 0 })
+            | (if self.swap_dz { 1 << 2 } else { 0 })
+            | (if self.swap_j { 1 << 3 } else { 0 })
+            | (if self.swap_am { 1 << 4 } else { 0 })
+            | (if self.swap_om { 1 << 5 } else { 0 })
+            | (if self.swap_ng { 1 << 6 } else { 0 })
+    }
+}
+
+/// Converts a single TPS glyph or tone mark using the default desktop manual
+/// conversion table (`None` for unmapped characters), with optional `ㄧ → ㆪ →
+/// ㆳ → ㄧ` cycling (`include_inn_variant`).
 pub fn manual_convert_with_inn_variant(ch: char, include_inn_variant: bool) -> Option<char> {
+    manual_convert_with_rules(ch, include_inn_variant, TpsManualConvertSwapRules::NONE)
+}
+
+/// Converts a single TPS glyph or tone mark using the desktop manual
+/// conversion table (`None` for unmapped characters), with optional `ㄧ → ㆪ →
+/// ㆳ → ㄧ` cycling (`include_inn_variant`) and per-rule swapped-bopomofo-keys
+/// adjustments (`rules`).
+pub fn manual_convert_with_rules(
+    ch: char,
+    include_inn_variant: bool,
+    rules: TpsManualConvertSwapRules,
+) -> Option<char> {
     Some(match ch {
+        'ㄅ' if rules.swap_b => 'ㆴ',
         'ㄅ' => 'ㆠ',
+        'ㆠ' if rules.swap_b => return None,
         'ㆠ' => 'ㆴ',
         'ㄉ' => 'ㆵ',
+        'ㄍ' if rules.swap_g => 'ㆻ',
         'ㄍ' => 'ㆣ',
+        'ㆣ' if rules.swap_g => return None,
         'ㆣ' => 'ㆻ',
         'ㄏ' => 'ㆷ',
+        'ㄎ' if rules.swap_ng => return None,
         'ㄎ' => 'ㄫ',
+        'ㄫ' if rules.swap_ng => 'ㆭ',
         'ㄫ' => 'ㄎ',
+        'ㄇ' if rules.swap_am => 'ㆬ',
+        'ㄋ' if rules.swap_am => 'ㄣ',
+        'ㄐ' | 'ㆢ' if rules.swap_j => return None,
         'ㄐ' => 'ㆢ',
         'ㆢ' => 'ㄐ',
+        'ㄗ' | 'ㆡ' if rules.swap_dz => return None,
         'ㄗ' => 'ㆡ',
         'ㆡ' => 'ㄗ',
         '\u{3127}' => '\u{31aa}',                        // ㄧ → ㆪ
@@ -343,12 +435,17 @@ pub fn manual_convert_with_inn_variant(ch: char, include_inn_variant: bool) -> O
         'ㆯ' => 'ㄠ',
         'ㆦ' => 'ㆧ',
         'ㆧ' => 'ㆦ',
+        'ㄢ' | 'ㆰ' if rules.swap_am => return None,
         'ㄢ' => 'ㆰ',
         'ㆰ' => 'ㄢ',
+        'ㄣ' if rules.swap_am => 'ㄋ',
         'ㄣ' => 'ㆬ',
+        'ㆬ' if rules.swap_am => 'ㄇ',
         'ㆬ' => 'ㄣ',
         'ㆭ' => 'ㄥ',
+        'ㄥ' if rules.swap_ng => 'ㄫ',
         'ㄥ' => 'ㆭ',
+        'ㆲ' | 'ㆱ' if rules.swap_om => return None,
         'ㆲ' => 'ㆱ',
         'ㆱ' => 'ㆲ',
         '\u{02ea}' => '\u{02c7}', // ˪ → ˇ
@@ -748,5 +845,106 @@ mod tests {
                 "{unmapped:?}"
             );
         }
+    }
+
+    #[test]
+    fn manual_convert_swapped_layout_updates_cycles_and_removes_standalone_pairs() {
+        let all = super::TpsManualConvertSwapRules::ALL;
+        let pairs = [
+            ('ㄅ', 'ㆴ'),
+            ('ㆴ', 'ㄅ'),
+            ('ㄉ', 'ㆵ'),
+            ('ㆵ', 'ㄉ'),
+            ('ㄍ', 'ㆻ'),
+            ('ㆻ', 'ㄍ'),
+            ('ㄏ', 'ㆷ'),
+            ('ㆷ', 'ㄏ'),
+            ('ㄫ', 'ㆭ'),
+            ('ㆭ', 'ㄥ'),
+            ('ㄥ', 'ㄫ'),
+            ('ㄇ', 'ㆬ'),
+            ('ㆬ', 'ㄇ'),
+            ('ㄋ', 'ㄣ'),
+            ('ㄣ', 'ㄋ'),
+            ('\u{3127}', '\u{31aa}'),
+            ('\u{31aa}', '\u{3127}'),
+            ('\u{31b3}', '\u{3127}'),
+            ('ㄨ', 'ㆫ'),
+            ('ㆫ', 'ㄨ'),
+            ('ㄚ', 'ㆩ'),
+            ('ㆩ', 'ㄚ'),
+            ('ㄞ', 'ㆮ'),
+            ('ㆮ', 'ㄞ'),
+            ('ㆤ', 'ㆥ'),
+            ('ㆥ', 'ㆤ'),
+            ('ㄠ', 'ㆯ'),
+            ('ㆯ', 'ㄠ'),
+            ('ㆦ', 'ㆧ'),
+            ('ㆧ', 'ㆦ'),
+            ('\u{02ea}', '\u{02c7}'),
+            ('\u{02c7}', '\u{02ea}'),
+            ('\u{02ca}', '\u{02c6}'),
+            ('\u{02c6}', '\u{02ca}'),
+        ];
+        assert_eq!(pairs.len(), 34);
+        for (input, expected) in pairs {
+            assert_eq!(
+                super::manual_convert_with_rules(input, false, all),
+                Some(expected),
+                "{input:?}"
+            );
+            let expected_inn = if input == '\u{31aa}' {
+                '\u{31b3}'
+            } else {
+                expected
+            };
+            assert_eq!(
+                super::manual_convert_with_rules(input, true, all),
+                Some(expected_inn),
+                "{input:?}"
+            );
+        }
+        for removed in [
+            'ㆠ', 'ㆣ', 'ㄎ', 'ㄐ', 'ㆢ', 'ㄗ', 'ㆡ', 'ㄢ', 'ㆰ', 'ㆲ', 'ㆱ', ' ', '-', 'ㄤ', 'a',
+        ] {
+            assert_eq!(
+                super::manual_convert_with_rules(removed, false, all),
+                None,
+                "{removed:?}"
+            );
+            assert_eq!(
+                super::manual_convert_with_rules(removed, true, all),
+                None,
+                "{removed:?}"
+            );
+        }
+
+        // Individual rule: only `swap_ng` replaces `ㄎ↔ㄫ` and `ㆭ↔ㄥ` with `ㄫ→ㆭ→ㄥ→ㄫ`
+        // while keeping `ㄅ→ㆠ→ㆴ→ㄅ` and `ㄐ↔ㆢ` intact.
+        let ng_only = super::TpsManualConvertSwapRules {
+            swap_ng: true,
+            ..super::TpsManualConvertSwapRules::NONE
+        };
+        assert_eq!(super::manual_convert_with_rules('ㄎ', false, ng_only), None);
+        assert_eq!(
+            super::manual_convert_with_rules('ㄫ', false, ng_only),
+            Some('ㆭ')
+        );
+        assert_eq!(
+            super::manual_convert_with_rules('ㆭ', false, ng_only),
+            Some('ㄥ')
+        );
+        assert_eq!(
+            super::manual_convert_with_rules('ㄥ', false, ng_only),
+            Some('ㄫ')
+        );
+        assert_eq!(
+            super::manual_convert_with_rules('ㄅ', false, ng_only),
+            Some('ㆠ')
+        );
+        assert_eq!(
+            super::manual_convert_with_rules('ㄐ', false, ng_only),
+            Some('ㆢ')
+        );
     }
 }

@@ -95,12 +95,90 @@ const KEYS: &[(char, &str)] = &[
     ('=', "-"),
 ];
 
+/// Per-rule toggles for standalone `ㆠㆣㆡㆢㆰㆱ` keys and unified `ㄫㆭㄥ`
+/// under TPS (`ㆢㆣㆡㆠㆰㆱㄫ`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TpsSwapBopomofoRules {
+    /// `z`: `ㆷ` → `ㆠ` (`C` → `ㆷ`, `!` loses `ㆠ`).
+    pub swap_b: bool,
+    /// `g`: `ㆵ` → `ㆣ` (`@` → `ㆵ`, `E` loses `ㆣ`).
+    pub swap_g: bool,
+    /// `b`: `ㆻ` → `ㆡ` (`E` gains `ㆻ` when `swap_g`, `Y` loses `ㆡ`).
+    pub swap_dz: bool,
+    /// `t`: `ㆴ` → `ㆢ` (`!` gains `ㆴ` when `swap_b`, `R` loses `ㆢ`).
+    pub swap_j: bool,
+    /// `p`: `ㄣ` → `ㆰ` (`P` cleared, `A` → `ㆬ`, `S` → `ㄣ`, `)` loses `ㆰ`).
+    pub swap_am: bool,
+    /// `'`: `、` → `ㆱ` (`_` loses `ㆱ`, `Option/Ctrl+'` types `、`).
+    pub swap_om: bool,
+    /// `/`: `ㆭ` → `ㄫ` (`D` cleared, `/` → `ㄫ`, `?` → `ㆭ`; `ㄥ` via auto/manual convert).
+    pub swap_ng: bool,
+}
+
+impl TpsSwapBopomofoRules {
+    pub const NONE: Self = Self {
+        swap_b: false,
+        swap_g: false,
+        swap_dz: false,
+        swap_j: false,
+        swap_am: false,
+        swap_om: false,
+        swap_ng: false,
+    };
+
+    pub const ALL: Self = Self {
+        swap_b: true,
+        swap_g: true,
+        swap_dz: true,
+        swap_j: true,
+        swap_am: true,
+        swap_om: true,
+        swap_ng: true,
+    };
+
+    /// Whether any standalone-key rule is active.
+    pub const fn is_active(self) -> bool {
+        self.to_mask() != 0
+    }
+
+    /// Bitmask matching `engine/phonetics` `TpsManualConvertSwapRules`.
+    pub const fn to_mask(self) -> u32 {
+        (if self.swap_b { 1 << 0 } else { 0 })
+            | (if self.swap_g { 1 << 1 } else { 0 })
+            | (if self.swap_dz { 1 << 2 } else { 0 })
+            | (if self.swap_j { 1 << 3 } else { 0 })
+            | (if self.swap_am { 1 << 4 } else { 0 })
+            | (if self.swap_om { 1 << 5 } else { 0 })
+            | (if self.swap_ng { 1 << 6 } else { 0 })
+    }
+
+    pub const fn from_mask(mask: u32) -> Self {
+        Self {
+            swap_b: (mask & (1 << 0)) != 0,
+            swap_g: (mask & (1 << 1)) != 0,
+            swap_dz: (mask & (1 << 2)) != 0,
+            swap_j: (mask & (1 << 3)) != 0,
+            swap_am: (mask & (1 << 4)) != 0,
+            swap_om: (mask & (1 << 5)) != 0,
+            swap_ng: (mask & (1 << 6)) != 0,
+        }
+    }
+}
+
 /// The glyph `event` types under TPS, or `None` for a key the layout does not
 /// assign — including any key chorded with Control, Alt or the Windows /
 /// Command key, which stays the host's or a shortcut's, and every keypad key,
 /// which types the same character as its main-block twin: the digits pick
 /// candidates (`CandidateSlotKeySet::TpsDigits`), the rest are plain text.
 pub fn tps_glyph_for_event(event: &KeyEventSnapshot) -> Option<&'static str> {
+    tps_glyph_for_event_with_rules(event, TpsSwapBopomofoRules::NONE)
+}
+
+/// Like [`tps_glyph_for_event`], applying `rules` for standalone bopomofo keys.
+pub fn tps_glyph_for_event_with_rules(
+    event: &KeyEventSnapshot,
+    rules: TpsSwapBopomofoRules,
+) -> Option<&'static str> {
     if event.key_code.is_some_and(is_keypad_key_code) {
         return None;
     }
@@ -123,16 +201,61 @@ pub fn tps_glyph_for_event(event: &KeyEventSnapshot) -> Option<&'static str> {
     } else {
         typed
     };
-    glyph_for_key(key)
+    glyph_for_key_with_rules(key, rules)
 }
 
 /// The glyph the layout assigns to `key`, spelled as in [`KEYS`] — a shifted
 /// letter as its capital, a shifted digit or punctuation key as the
 /// character Shift makes it type.
+#[cfg(test)]
 pub(super) fn glyph_for_key(key: char) -> Option<&'static str> {
-    KEYS.iter()
-        .find(|(assigned, _)| *assigned == key)
-        .map(|(_, glyph)| *glyph)
+    glyph_for_key_with_rules(key, TpsSwapBopomofoRules::NONE)
+}
+
+/// Like [`glyph_for_key`], applying `rules` for standalone bopomofo keys.
+pub(super) fn glyph_for_key_with_rules(
+    key: char,
+    rules: TpsSwapBopomofoRules,
+) -> Option<&'static str> {
+    let default_glyph = || {
+        KEYS.iter()
+            .find(|(assigned, _)| *assigned == key)
+            .map(|(_, glyph)| *glyph)
+    };
+    if !rules.is_active() {
+        return default_glyph();
+    }
+    match key {
+        'z' => Some(if rules.swap_b { "ㆠ" } else { "ㆷ" }),
+        'C' => rules.swap_b.then_some("ㆷ"),
+        '!' => match (rules.swap_b, rules.swap_j) {
+            (false, _) => Some("ㆠ"),
+            (true, true) => Some("ㆴ"),
+            (true, false) => None,
+        },
+        'g' => Some(if rules.swap_g { "ㆣ" } else { "ㆵ" }),
+        '@' => rules.swap_g.then_some("ㆵ"),
+        'E' => match (rules.swap_g, rules.swap_dz) {
+            (false, _) => Some("ㆣ"),
+            (true, true) => Some("ㆻ"),
+            (true, false) => None,
+        },
+        'b' => Some(if rules.swap_dz { "ㆡ" } else { "ㆻ" }),
+        'Y' => (!rules.swap_dz).then_some("ㆡ"),
+        't' => Some(if rules.swap_j { "ㆢ" } else { "ㆴ" }),
+        'R' => (!rules.swap_j).then_some("ㆢ"),
+        'p' => Some(if rules.swap_am { "ㆰ" } else { "ㄣ" }),
+        'P' => (!rules.swap_am).then_some("ㆬ"),
+        'A' => rules.swap_am.then_some("ㆬ"),
+        'S' => rules.swap_am.then_some("ㄣ"),
+        ')' => (!rules.swap_am).then_some("ㆰ"),
+        '\'' => rules.swap_om.then_some("ㆱ"),
+        '_' => (!rules.swap_om).then_some("ㆱ"),
+        'D' => (!rules.swap_ng).then_some("ㄫ"),
+        '/' => Some(if rules.swap_ng { "ㄫ" } else { "ㆭ" }),
+        '?' => Some(if rules.swap_ng { "ㆭ" } else { "ㄥ" }),
+        _ => default_glyph(),
+    }
 }
 
 /// Whether `glyph` is one the layout types — what a click on the on-screen
@@ -268,5 +391,79 @@ mod tests {
         for (key, coda) in [("t", "ㆴ"), ("g", "ㆵ"), ("b", "ㆻ"), ("z", "ㆷ")] {
             assert_eq!(glyph(key, KeyModifiers::NONE), Some(coda), "{key}");
         }
+    }
+
+    #[test]
+    fn every_subset_of_swap_rules_has_no_duplicate_glyphs() {
+        let all_keys: Vec<char> = ('a'..='z')
+            .chain('A'..='Z')
+            .chain('0'..='9')
+            .chain("!@#$%^&*()_+,./<>?;:'\"-=".chars())
+            .collect();
+        for mask in 0u32..128 {
+            let rules = TpsSwapBopomofoRules::from_mask(mask);
+            assert_eq!(rules.to_mask(), mask);
+            let mut seen = HashSet::new();
+            for &key in &all_keys {
+                if let Some(glyph) = glyph_for_key_with_rules(key, rules) {
+                    assert!(
+                        seen.insert(glyph),
+                        "duplicate glyph {glyph:?} under mask {mask:#09b}"
+                    );
+                    assert!(is_layout_glyph(glyph), "{glyph:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn swapped_layout_remaps_base_and_shift_layers_without_conflicts() {
+        let swapped = |characters: &str, modifiers: KeyModifiers| {
+            tps_glyph_for_event_with_rules(
+                &KeyEventSnapshot::text(characters, modifiers),
+                TpsSwapBopomofoRules::ALL,
+            )
+        };
+        for (key, expected) in [
+            ("t", "ㆢ"),
+            ("g", "ㆣ"),
+            ("b", "ㆡ"),
+            ("z", "ㆠ"),
+            ("p", "ㆰ"),
+            ("'", "ㆱ"),
+            ("/", "ㄫ"),
+        ] {
+            assert_eq!(swapped(key, KeyModifiers::NONE), Some(expected), "{key}");
+        }
+        for (key, expected) in [
+            ("!", "ㆴ"),
+            ("@", "ㆵ"),
+            ("E", "ㆻ"),
+            ("C", "ㆷ"),
+            ("A", "ㆬ"),
+            ("S", "ㄣ"),
+            ("?", "ㆭ"),
+        ] {
+            assert_eq!(swapped(key, KeyModifiers::SHIFT), Some(expected), "{key}");
+        }
+        for cleared in ["D", "R", "Y", ")", "P", "_", "\""] {
+            assert_eq!(swapped(cleared, KeyModifiers::SHIFT), None, "{cleared}");
+        }
+        // Single-rule interaction: `swap_j` alone leaves `!` as `ㆠ`; `swap_dz` alone leaves `E` as `ㆣ`.
+        let j_only = TpsSwapBopomofoRules {
+            swap_j: true,
+            ..TpsSwapBopomofoRules::NONE
+        };
+        assert_eq!(glyph_for_key_with_rules('t', j_only), Some("ㆢ"));
+        assert_eq!(glyph_for_key_with_rules('!', j_only), Some("ㆠ"));
+        let dz_only = TpsSwapBopomofoRules {
+            swap_dz: true,
+            ..TpsSwapBopomofoRules::NONE
+        };
+        assert_eq!(glyph_for_key_with_rules('b', dz_only), Some("ㆡ"));
+        assert_eq!(glyph_for_key_with_rules('E', dz_only), Some("ㆣ"));
+        // Chords on `'` are never layout glyphs (so Option/Ctrl+' can type `、`).
+        assert_eq!(swapped("'", KeyModifiers::CONTROL), None);
+        assert_eq!(swapped("'", KeyModifiers::ALT), None);
     }
 }

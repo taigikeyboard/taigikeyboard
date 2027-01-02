@@ -390,6 +390,33 @@ impl SettingsDocument {
             && self.bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED)
     }
 
+    /// Whether the swapped-bopomofo-keys TPS layout takes effect: TPS input mode only.
+    pub fn allows_tps_swap_bopomofo_keys(&self) -> bool {
+        self.is_typing_tps()
+    }
+
+    /// Whether standalone `ㆠㆣㆡㆢㆰㆱ` keys and unified `ㄫㆭㄥ` are enabled under TPS.
+    pub fn is_tps_swap_bopomofo_keys_enabled(&self) -> bool {
+        self.allows_tps_swap_bopomofo_keys() && self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED)
+    }
+
+    /// Effective per-rule standalone-key swap toggles under TPS (`NONE` when
+    /// outside TPS or when the master switch is off).
+    pub fn tps_swap_bopomofo_rules(&self) -> crate::keys::TpsSwapBopomofoRules {
+        if !self.is_tps_swap_bopomofo_keys_enabled() {
+            return crate::keys::TpsSwapBopomofoRules::NONE;
+        }
+        crate::keys::TpsSwapBopomofoRules {
+            swap_b: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_B_ENABLED),
+            swap_g: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_G_ENABLED),
+            swap_dz: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_DZ_ENABLED),
+            swap_j: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_J_ENABLED),
+            swap_am: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_AM_ENABLED),
+            swap_om: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_OM_ENABLED),
+            swap_ng: self.bool(&keys::IS_TPS_SWAP_BOPOMOFO_NG_ENABLED),
+        }
+    }
+
     /// Annotate in Brackets as the engine gets it: the stored switch where
     /// [`Self::allows_output_both_scripts`].
     pub fn effective_output_both_scripts(&self) -> bool {

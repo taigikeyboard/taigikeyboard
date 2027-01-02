@@ -217,7 +217,20 @@ export class TpsKeyboard {
           if (shiftGlyph) {
             cap.dataset.shiftGlyph = shiftGlyph;
           }
-          cap.append(cell(label), cell(shiftGlyph ?? ""), cell(glyph));
+          const shiftCell = cell(shiftGlyph ?? "");
+          if (shiftGlyph === "\u02c7" || shiftGlyph === "\u02c6") {
+            shiftCell.className = "tps-cap-shift-mark";
+          }
+          cap.append(cell(label), shiftCell, cell(glyph));
+          // Unified `ㄫㆭㄥ` key: show a subtle `ㄥ` aligned vertically with `ㄫ`
+          // and horizontally with `ㆭ` so typists see `ㄥ` lives on this key.
+          if (glyph === "ㄫ" && shiftGlyph === "ㆭ") {
+            const hint = document.createElement("small");
+            hint.className = "tps-cap-hint";
+            hint.setAttribute("aria-hidden", "true");
+            hint.textContent = "ㄥ";
+            cap.append(hint);
+          }
           return cap;
         });
         this.#caps.push(glyphCaps);

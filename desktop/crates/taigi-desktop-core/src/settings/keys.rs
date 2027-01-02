@@ -192,6 +192,27 @@ pub const IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED: SettingsKey<bool> =
     SettingsKey::new("tpsDirectCandidateWindowEnabled", false);
 // Pinned at compile time so a silent flip to ON is loud.
 const _: () = assert!(!IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.default);
+/// Standalone `ㆠㆣㆡㆢㆰㆱ` keys and unified `ㄫㆭㄥ` under TPS.
+/// Defaults OFF (`false`); Web only for now.
+pub const IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoKeysEnabled", false);
+// Pinned at compile time so a silent flip to ON is loud.
+const _: () = assert!(!IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED.default);
+/// Per-key toggles under `IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED` (all default ON).
+pub const IS_TPS_SWAP_BOPOMOFO_B_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoBEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_G_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoGEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_DZ_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoDzEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_J_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoJEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_AM_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoAmEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_OM_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoOmEnabled", true);
+pub const IS_TPS_SWAP_BOPOMOFO_NG_ENABLED: SettingsKey<bool> =
+    SettingsKey::new("tpsSwapBopomofoNgEnabled", true);
 // RETIRED 2026-09-30: `frequencyRecordingEnabled`. No platform has a UI for it
 // and the engine counts every pick now. A hand-edited `false` in an existing
 // `settings.json` is inert; spelling reserved.
@@ -609,7 +630,7 @@ pub(crate) const CLEARED_COMPOSING_CHORD: &str = "";
 /// Swift twin: `SettingsStore.swift` `resetGeneralSettings`. The input mode
 /// takes the romanization TPS returns to and the mini keyboard with it; the
 /// Telex guide's wish resets beside them.
-pub(crate) const GENERAL_KEYS: [&str; 43] = [
+pub(crate) const GENERAL_KEYS: [&str; 51] = [
     INPUT_MODE.name,
     KEYBOARD_LAYOUT.name,
     LAST_ROMANIZATION_MODE.name,
@@ -642,6 +663,14 @@ pub(crate) const GENERAL_KEYS: [&str; 43] = [
     IS_TPS_MANUAL_CONVERSION_ENABLED.name,
     IS_TPS_MANUAL_CONVERSION_INN_VARIANT_ENABLED.name,
     IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_B_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_G_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_DZ_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_J_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_AM_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_OM_ENABLED.name,
+    IS_TPS_SWAP_BOPOMOFO_NG_ENABLED.name,
     IS_HANJI_FIRST.name,
     OUTPUT_BOTH_SCRIPTS.name,
     IS_AUTO_SPACE_ENABLED.name,

@@ -130,6 +130,33 @@
           <label class="setting"><span data-i18n="settings.tpsDirectCandidateWindow">Show Candidates While Typing (TPS)</span>
             <input type="checkbox" name="tpsDirectCandidateWindowEnabled">
           </label>
+          <label class="setting"><span data-i18n="settings.tpsSwapBopomofoKeys">Standalone ㆠㆣㆡㆢㆰㆱ Keys &amp; Unified ㄫㆭㄥ</span>
+            <input type="checkbox" name="tpsSwapBopomofoKeysEnabled">
+          </label>
+          <button class="setting-disclosure setting-nested" type="button" data-tps-swap-toggle aria-expanded="false" hidden>
+            <span data-i18n="settings.tpsSwapBopomofoRulesToggle">Individual Key Settings</span>
+          </button>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleB">z: ㆷ → ㆠ</span>
+            <input type="checkbox" name="tpsSwapBopomofoBEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleG">g: ㆵ → ㆣ</span>
+            <input type="checkbox" name="tpsSwapBopomofoGEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleDz">b: ㆻ → ㆡ</span>
+            <input type="checkbox" name="tpsSwapBopomofoDzEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleJ">t: ㆴ → ㆢ</span>
+            <input type="checkbox" name="tpsSwapBopomofoJEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleAm">p: ㄣ → ㆰ</span>
+            <input type="checkbox" name="tpsSwapBopomofoAmEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleOm">': 、 → ㆱ</span>
+            <input type="checkbox" name="tpsSwapBopomofoOmEnabled" checked>
+          </label>
+          <label class="setting setting-nested" data-tps-swap-rule hidden><span data-i18n="settings.tpsSwapBopomofoRuleNg">/: ㆭ → ㄫ</span>
+            <input type="checkbox" name="tpsSwapBopomofoNgEnabled" checked>
+          </label>
           <h3 class="setting-group" data-i18n="desktop.shortcutSectionOutput">Output</h3>
           <label class="setting"><span data-i18n="settings.outputScript">Output Script</span>
             <select name="isTranslateSwapped" data-boolean>

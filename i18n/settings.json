@@ -326,6 +326,51 @@
       "scope": { "platforms": ["web", "macos"], "surfaces": ["host"] },
       "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
     },
+    "tpsSwapBopomofoKeys": {
+      "comment": "Toggle label on the web sidebar: standalone ㆠㆣㆡㆢㆰㆱ keys and unified ㄫㆭㄥ under TPS. Off by default.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "ㆠㆣㆡㆢㆰㆱ獨立齒、ㄫㆭㄥ整合", "tailo": "ㆠㆣㆡㆢㆰㆱ to̍k-li̍p khí, ㄫㆭㄥ tsíng-ha̍p", "poj": "ㆠㆣㆡㆢㆰㆱ to̍k-li̍p khí, ㄫㆭㄥ chéng-ha̍p", "en": "Standalone ㆠㆣㆡㆢㆰㆱ Keys & Unified ㄫㆭㄥ", "ja": "ㆠㆣㆡㆢㆰㆱ独立キー・ㄫㆭㄥ統合" }
+    },
+    "tpsSwapBopomofoRulesToggle": {
+      "comment": "Disclosure button under Standalone ㆠㆣㆡㆢㆰㆱ Keys & Unified ㄫㆭㄥ to expand or collapse the 7 individual key switches.",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "個別齒設定", "tailo": "Kò-pia̍t khí siat-tīng", "poj": "Kò-pia̍t khí siat-tēng", "en": "Individual Key Settings", "ja": "個別キー設定" }
+    },
+    "tpsSwapBopomofoRuleB": {
+      "comment": "Nested toggle under Standalone Keys: remap z (ㆷ -> ㆠ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "z：ㆷ → ㆠ", "tailo": "z: ㆷ → ㆠ", "poj": "z: ㆷ → ㆠ", "en": "z: ㆷ → ㆠ", "ja": "z：ㆷ → ㆠ" }
+    },
+    "tpsSwapBopomofoRuleG": {
+      "comment": "Nested toggle under Standalone Keys: remap g (ㆵ -> ㆣ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "g：ㆵ → ㆣ", "tailo": "g: ㆵ → ㆣ", "poj": "g: ㆵ → ㆣ", "en": "g: ㆵ → ㆣ", "ja": "g：ㆵ → ㆣ" }
+    },
+    "tpsSwapBopomofoRuleDz": {
+      "comment": "Nested toggle under Standalone Keys: remap b (ㆻ -> ㆡ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "b：ㆻ → ㆡ", "tailo": "b: ㆻ → ㆡ", "poj": "b: ㆻ → ㆡ", "en": "b: ㆻ → ㆡ", "ja": "b：ㆻ → ㆡ" }
+    },
+    "tpsSwapBopomofoRuleJ": {
+      "comment": "Nested toggle under Standalone Keys: remap t (ㆴ -> ㆢ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "t：ㆴ → ㆢ", "tailo": "t: ㆴ → ㆢ", "poj": "t: ㆴ → ㆢ", "en": "t: ㆴ → ㆢ", "ja": "t：ㆴ → ㆢ" }
+    },
+    "tpsSwapBopomofoRuleAm": {
+      "comment": "Nested toggle under Standalone Keys: remap p (ㄣ -> ㆰ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "p：ㄣ → ㆰ", "tailo": "p: ㄣ → ㆰ", "poj": "p: ㄣ → ㆰ", "en": "p: ㄣ → ㆰ", "ja": "p：ㄣ → ㆰ" }
+    },
+    "tpsSwapBopomofoRuleOm": {
+      "comment": "Nested toggle under Standalone Keys: remap ' (、 -> ㆱ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "'：、 → ㆱ", "tailo": "': 、 → ㆱ", "poj": "': 、 → ㆱ", "en": "': 、 → ㆱ", "ja": "'：、 → ㆱ" }
+    },
+    "tpsSwapBopomofoRuleNg": {
+      "comment": "Nested toggle under Standalone Keys: remap / (ㆭ -> ㄫ).",
+      "scope": { "platforms": ["web"], "surfaces": ["host"] },
+      "values": { "hanji": "/：ㆭ → ㄫ", "tailo": "/: ㆭ → ㄫ", "poj": "/: ㆭ → ㄫ", "en": "/: ㆭ → ㄫ", "ja": "/：ㆭ → ㄫ" }
+    },
     "autoSpaceSectionTitle": {
       "comment": "Desktop and Web General pane, and iOS/Android host Settings and quick settings overlay: section header above the auto-space toggles.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },

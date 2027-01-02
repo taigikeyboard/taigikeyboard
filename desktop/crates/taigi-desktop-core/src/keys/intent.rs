@@ -5,7 +5,7 @@ use super::action::ComposingAction;
 use super::bindings::ComposingKeyBindings;
 use super::snapshot::{KeyEventSnapshot, KeyModifiers, LineEdgeKey, NavigationKey};
 use super::tone_input_scheme::ToneInputScheme;
-use super::tps_layout::{is_layout_glyph, tps_glyph_for_event};
+use super::tps_layout::{is_layout_glyph, tps_glyph_for_event_with_rules, TpsSwapBopomofoRules};
 use crate::platform::DesktopPlatform;
 use crate::settings::InputMode;
 
@@ -285,11 +285,12 @@ impl ComposingKeyIntent {
         // TL / POJ navigation, paging and commit behavior while still accepting
         // TPS layout glyphs and committing `"- "` on bare Space.
         if bindings.input_mode == InputMode::Tps {
+            let swap_rules = bindings.active_tps_swap_bopomofo_rules();
             let intent = if is_hyphen_only {
-                Self::tps_key(key, state)
+                Self::tps_key(key, state, swap_rules)
             } else {
                 Self::tps_window_key(key, is_composing, is_showing_candidates, bindings, platform)
-                    .or_else(|| Self::tps_key(key, state))
+                    .or_else(|| Self::tps_key(key, state, swap_rules))
             };
             if let Some(intent) = intent {
                 return intent;
@@ -455,7 +456,11 @@ impl ComposingKeyIntent {
         // A key that types a glyph types it, and a bare Space is the
         // separator (`tps_key`) whatever row holds it — Confirm Key ships on
         // Space; only the rest can move or commit.
-        if !is_composing || Self::is_bare_space(key) || tps_glyph_for_event(key).is_some() {
+        if !is_composing
+            || Self::is_bare_space(key)
+            || tps_glyph_for_event_with_rules(key, bindings.active_tps_swap_bopomofo_rules())
+                .is_some()
+        {
             return None;
         }
         let action = bindings.action_for(key, platform);
@@ -487,8 +492,12 @@ impl ComposingKeyIntent {
     /// mid-composition, commits `"- "` directly on a hyphen-only composition,
     /// and is the host's when idle. `None` sends the key on to the tiers every
     /// mode shares.
-    fn tps_key(key: &KeyEventSnapshot, state: ComposingState) -> Option<Self> {
-        if let Some(glyph) = tps_glyph_for_event(key) {
+    fn tps_key(
+        key: &KeyEventSnapshot,
+        state: ComposingState,
+        swap_rules: TpsSwapBopomofoRules,
+    ) -> Option<Self> {
+        if let Some(glyph) = tps_glyph_for_event_with_rules(key, swap_rules) {
             return Some(Self::TpsKey(glyph.to_owned()));
         }
         if Self::is_bare_space(key) {

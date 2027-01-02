@@ -328,9 +328,7 @@ async function start() {
     // Off the first key: opening the stores takes tens of milliseconds.
     learning.attach(starting);
     redrawShortcuts();
-    tpsKeyboard.draw(
-      /** @type {WireTpsRow[]} */ (JSON.parse(starting.tpsKeyboardRows())),
-    );
+    redrawTpsKeyboard();
     redrawTelexGuide();
     redrawModeLine();
     editor.setEditable(true);
@@ -443,9 +441,23 @@ function changeSettings(json) {
   run((current) => current.setSettings(json));
   redrawMessage();
   redrawShortcuts();
+  redrawTpsKeyboard();
   redrawTelexGuide();
   redrawModeLine();
   draft.translateIntro(translate("web.intro"));
+}
+
+/**
+ * Redraws the on-screen TPS mini keyboard to match the current TPS layout
+ * setting (default vs swapped `ㆴㆵㆻㆷㄣ、` → `ㆠㆡㆣㆢㆰㆱ`).
+ *
+ * @returns {void}
+ */
+function redrawTpsKeyboard() {
+  const rows = run((current) => current.tpsKeyboardRows());
+  if (rows !== undefined) {
+    tpsKeyboard.draw(/** @type {WireTpsRow[]} */ (JSON.parse(rows)));
+  }
 }
 
 /**
@@ -517,6 +529,7 @@ function apply(reply) {
   if (reply.settings) {
     settings.adopt(reply.settings);
     redrawShortcuts();
+    redrawTpsKeyboard();
   }
   if (reply.emits.length > 0) {
     const failed = surface.batch(() => reply.emits.forEach(applyEmit));
