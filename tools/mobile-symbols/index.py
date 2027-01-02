@@ -1,4 +1,4 @@
-"""Generate the offline mobile candidate index from the shared emoji catalog.
+"""Generate the offline mobile candidate index from Emoji and text symbols.
 
 After make -C emoji build, run python3 tools/mobile-symbols/index.py.
 Only curated Taigi keywords participate. Never infer readings from Mandarin
@@ -69,14 +69,44 @@ def generate():
     }
     for word, order in priority.items():
         words[word].sort(key=lambda s: order.index(s) if s in order else len(order))
+    # Keep the upstream Emoji catalog independent of plain text symbols.
+    shortcuts = {}
+    for row in Path(__file__).with_name("symbols.txt").read_text(encoding="utf-8").splitlines():
+        if not row or row.startswith("#"):
+            continue
+        word, codes, *symbols = row.split()
+        if not symbols or word in shortcuts or len(symbols) != len(set(symbols)):
+            raise ValueError(row)
+        if not re.fullmatch("[a-z]+(/[a-z]+)?", codes):
+            raise ValueError(codes)
+        parts = codes.split("/")
+        shortcuts[word] = (parts[0], parts[-1])
+        words[word] = list(dict.fromkeys(symbols + words[word]))
+        if len(words[word]) > 8:
+            raise ValueError(f"Too many suggestions for {word}")
     lines = [["word", word, *values[:8]] for word, values in sorted(words.items())]
     source = ROOT / "dictionary/sources/official/kautian/data/kautian.csv"
     with source.open(encoding="utf-8", newline="") as stream:
         readings = {(r["hanzi"], r["tl_notone"], r["poj_notone"]) for r in csv.DictReader(stream)}
+    aliases = []
     for row in ALIASES.splitlines():
         word, tl, poj = row.split()
         if word not in words or (word, tl, poj) not in readings:
             raise ValueError(row)
+        aliases.append((word, tl, poj))
+    # The merged app lexicon is used only to validate hand-authored inputs.
+    remaining = {(word, *codes) for word, codes in shortcuts.items()}
+    with (ROOT / "dictionary/output/dictionary.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            remaining.discard((row["hanzi"], row["tl_notone"], row["poj_notone"]))
+    if remaining:
+        raise ValueError(sorted(remaining))
+    for word, (tl, poj) in shortcuts.items():
+        # Short homophones (e.g. si) should not trigger on unrelated text.
+        if len(word) == 1 and word != "箭":
+            continue
+        aliases.append((word, tl, poj))
+    for word, tl, poj in dict.fromkeys(aliases):
         if tl == poj:
             lines.append(["common", tl, word])
         else:

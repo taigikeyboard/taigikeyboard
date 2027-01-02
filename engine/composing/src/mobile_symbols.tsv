@@ -1,35 +1,58 @@
-word	一	☝️
+word	一	①	❶	⑴	Ⅰ	ⅰ	¹	₁	☝️
+word	一半	½	1/2
+word	一對	（）	「」	『』	《》	〈〉	【】	〔〕	〖〗
 word	一屑仔	🤏
 word	一點仔	🤏
+word	七	⑦	❼	⑺	Ⅶ	ⅶ	⁷	₇	㊆
 word	七夕	🎋
-word	下底	👇
-word	下跤	👇
+word	三	③	❸	⑶	Ⅲ	ⅲ	³	₃	㊂
+word	三分	⅓	⅔
+word	三角	◢	◣	◤	◥	◸	◹	◺	◿
+word	三角形	△	▲	▷	▶︎	▽	▼	◁	◀︎
+word	三點	…	⋯	...	⋮	∴	∵
+word	上	↑	⇧
+word	上下	↕︎	⇅	⇵	⇕	⬍	⥮
+word	下	↓	⇩
+word	下底	↓	⇩	⤓	↡	⤵︎	👇
+word	下晡	㏘
+word	下跤	↓	⇩	⇓	⬇︎	↧	👇
 word	下面	👇
 word	中指	🖕
+word	乘	×	∙
+word	乘法	×	·	⋅	∗	⊗
+word	九	⑨	❾	⑼	Ⅸ	ⅸ	⁹	₉	㊈
 word	乾杯	🍻	🥂
 word	了解	🫡
 word	予	🫴
-word	二	✌️
-word	五	🖐️	✋
+word	二	②	❷	⑵	Ⅱ	ⅱ	²	₂	✌️
+word	二十	⑳	⓴	⒇
+word	五	⑤	❺	⑸	Ⅴ	⁵	₅	🖐️	✋
+word	五角	☆	★	⭑	⭒	⬠	⬟
+word	交集	∩	⋂
+word	人民幣	¥	￥	CN¥
 word	介紹	💁
 word	仙女	🧚
+word	低音	𝄢
 word	你	🫵
 word	你好	👋
 word	佮意	🥰	😍	😻	🫰	🫶
+word	來回	⇄	⇆	⇋	⇌	⇅	⇵	↔︎
 word	便利商店	🏪
 word	便當	🍱	🥡
 word	保庇	🤞	🙏
 word	保齡球	🎳
 word	信	✉️
 word	信箱	📮
-word	倒爿	👈
-word	倒轉	◀️
+word	倒帶	⏪︎	⏮︎	◀︎	◁
+word	倒手	←	↖︎	↙︎	⇠
+word	倒爿	←	⇦	⇐	⬅︎	↖︎	↙︎	👈
+word	倒轉	↩︎	↶	↺	⟲	↫	◀️
 word	假	🥸
 word	假面	🥸
 word	做伙	🤝	🧑‍🤝‍🧑
 word	做田人	🧑‍🌾
 word	停	✋
-word	停止	🖐️
+word	停止	⏹︎	■	◼︎	🖐️
 word	偵探	🕵️
 word	偷看	🫣
 word	偷笑	🤭
@@ -40,36 +63,74 @@ word	免費	🆓
 word	兔仔	🐰
 word	入場券	🎟️
 word	兩	✌️
+word	八	⑧	❽	⑻	Ⅷ	ⅷ	⁸	₈	㊇
+word	八分	⅛	⅜	⅝	⅞
 word	公主	👸
+word	公分	㎝	㎠	㎤
+word	公尺	㎡	㎥
+word	公斤	㎏
 word	公羊	🐏
 word	公車	🚌
+word	公里	㎞	㎢
+word	六	⑥	❻	⑹	Ⅵ	ⅵ	⁶	₆	㊅
+word	六角	⬡	⬢	⎔	✡︎
 word	冊	📖	📚
 word	再會	👋
 word	再見	👋
+word	冒號	：	:	﹕	∶
 word	冠軍	🏆	🥇
 word	冰	🍦	🍨	🧊
 word	冰淇淋	🍦	🍨
 word	冰角	🧊
 word	冷	🥶
+word	分數	½	⅓	⅔	¼	¾	⅛	⅜	⅝
+word	分號	；	;	﹔
+word	刪除	⌫	⌦	␡	✕
+word	加	＋	+	⊕
 word	加油	✊	💪
 word	加油站	⛽
+word	加法	+	＋	⊕
+word	加減	±	∓	+	−
+word	加號	+	＋	⊕	➕
 word	勇	💪
 word	勇健	💪
 word	勝利	✌️
 word	勞力	🙏
+word	勾	✓	✔︎	☑︎	√
+word	包含	⊃	⊇	⊂	⊆	∋	∈
 word	包裹	📦
+word	十	⑩	❿	⑽	Ⅹ	ⅹ	㊉
+word	十一	⑪	⓫	⑾	Ⅺ	ⅺ
+word	十七	⑰	⓱	⒄
+word	十三	⑬	⓭	⒀
+word	十九	⑲	⓳	⒆
+word	十二	⑫	⓬	⑿	Ⅻ	ⅻ
+word	十五	⑮	⓯	⒂
+word	十八	⑱	⓲	⒅
+word	十六	⑯	⓰	⒃
+word	十四	⑭	⓮	⒁
+word	十字	✚	✛	✜	✙	✢	✣	✤	✥
+word	十字架	✝︎	✞	✟	☩
 word	卡車	🚛
 word	危險	☠️
 word	厝	🏠
 word	厲害	🤩
+word	參考	※	＊	⁎	⁑	⁂	†	‡	§
+word	叉	✗	×	☒
 word	反胃	🤢
+word	取消	⎋	✕	⨉	⊗
 word	受傷	🤕
 word	受氣	🙄	😤	😡	😠	🤬	😾	💢	🗯️
 word	口罩	😷
 word	古意	😇
+word	句號	。	.	．
+word	句點	。	.	．	﹒
 word	可以	🙆
 word	可愛	🥰	😍	🩷
 word	可憐	🥺
+word	台幣	NT$	NT＄	$	＄
+word	台羅	--	-
+word	右	→	⇨
 word	合作	🤝
 word	名牌	📛
 word	吐	🤮
@@ -77,15 +138,16 @@ word	吐氣	😮‍💨
 word	吐舌	😛
 word	吸血鬼	🧛
 word	吻	💋
+word	命令	⌘
 word	和平	☮️
 word	咖啡	🤎	☕
 word	咖啡色	🤎
 word	哭	😢	😭
 word	唱歌	🎤
-word	商標	™️
+word	商標	™︎	®︎	℠	™️
 word	啉茶	🍵
 word	啉酒	🍻
-word	問號	❓
+word	問號	？	?	⁇	⁈	⁉︎	‽	❓
 word	問題	❓
 word	啤酒	🍺	🍻
 word	啥物	❓
@@ -94,36 +156,57 @@ word	善良	😇
 word	喇叭	🔈
 word	喙	💋	👄
 word	喙齒	🦷
+word	單位	㎜	㎝	㎞	㎡	㎥	㎎	㎏	㎖
+word	單數	①	③	⑤	⑦	⑨	⑪	⑬	⑮
 word	嘆氣	😮‍💨
 word	嘔吐	🤮
+word	四	④	❹	⑷	Ⅳ	ⅳ	⁴	₄	㊃
+word	四分	¼	½	¾
+word	四角	┌┐	└┘	╭╮	╰╯	╔╗	╚╝	┏┓	┗┛
+word	四角形	□	■	◇	◆	◈	◊	▭	▯
 word	回收	♻️
+word	因為	∵
 word	囡仔	👶	🧒
 word	困擾	😕
 word	圍巾	🧣
+word	圍棋	⚫︎	⚪︎	●	○
 word	圓仔	🍡
+word	圓周率	π	𝜋
+word	圓圈	○	●	◎	◯	◉	◌	◍	⦿
+word	圓形	●	○	◐	◑	◒	◓	◔	◕
 word	圖表	📊
 word	地鐵	🚇
+word	垂直	⊥	⟂
 word	報紙	📰
 word	塗豆	🥜
 word	壽司	🍣
 word	夕陽	🌇
 word	外套	🧥
+word	外幣	€	£	¥	$	₩	฿	₱	₫
 word	多謝	🥹	🙏
 word	夢	💭
 word	大人	🧑
 word	大便	💩
+word	大寫	⇧	⇪	⬆︎
+word	大括號	｛｝	{}	【】	〖〗	〔〕	⟦⟧
+word	大於	>	＞	≥	≧	≫
+word	大本字	⇧	⇪
 word	大象	🐘
 word	天使	😇	👼
 word	天光	🌞
 word	天平	⚖️
+word	天氣	☀︎	☁︎	☂︎	☃︎	☔︎	☇	☈	❄︎
 word	天藍	🩵
 word	天藍色	🩵
 word	天鵝	🦢
+word	太極	☯︎
+word	太陽	☀︎	☼	☉
 word	失戀	💔
 word	失望	😔	☹️	😥	😞
 word	失禮	🙇
 word	奇怪	🤨	😕	🫪
 word	女人	👩
+word	女性	♀︎
 word	女裝	👚
 word	奸笑	😏
 word	好	🙂‍↕️	👌	👍	🙆	🆗
@@ -138,40 +221,59 @@ word	婚禮	💒
 word	媠	😍	✨
 word	嬰仔	👶
 word	孔雀	🦚
+word	存在	∃	∄
 word	學校	🏫
 word	學生	🧑‍🎓	🎓
 word	安心	😌
 word	安慰	❤️‍🩹	🫂
 word	害矣	🤦
 word	家庭	👪
+word	容量	㎖	㎗	ℓ	㎥
+word	寄批	✉︎	〒
 word	寒	🥶
 word	寫字	✍️	🖊️
+word	對	✓	✔︎
+word	對角	⤡	⤢	⤧	⤨
 word	小丑	🤡
 word	小提琴	🎻
+word	小數	.	．
+word	小於	<	＜	≤	≦	≪
 word	少	🤏
+word	尺寸	′	″	㎜	㎝
 word	山	⛰️
 word	山羊	🐐
 word	工廠	🏭
 word	工程師	🧑‍💻
+word	左	←	⇦
+word	左右	↔︎	⇄	⇆	⇔	⬌	⇋	⇌
 word	巧克力	🍫
+word	差不多	≈	≒	≃	≅	∼
 word	帆船	⛵
 word	希望	🤞
 word	帥	😎
+word	平方	²	㎡
+word	平方根	√	∛	∜
+word	平行	∥	∦	∣
 word	幸福	🥰
+word	幾何	△	∠	∟	⊥	∥	≅	∼
+word	度數	°	℃	℉
 word	弓蕉	🍌
+word	引用	“”	‘’	""	''	«»	‹›	„“	「」
+word	引號	「」	『』	“	”	‘	’	“”	‘’
 word	彩虹	🌈
 word	得意	😏	😼
 word	微微仔笑	🙂
 word	心	💖	💗	💓	💟	❤️	💛	💚	💙
 word	心動	💘	💗	💓
 word	心碎	💔
-word	心肝	💔	❤️‍🩹	❤️
+word	心肝	♡	♥︎	❥	❦	❧	💔	❤️‍🩹	❤️
 word	心臟	🫀
 word	心跳	💓
 word	忍者	🥷
 word	忝	🫩	😩	😫
 word	快樂	😃	😄	🥳
 word	思考	🤔
+word	性別	♀︎	♂︎	⚥	⚧︎
 word	怪物	👽	👾
 word	恁	🫵
 word	恬	🤫
@@ -189,6 +291,7 @@ word	愛情	💘	💞	❣️	❤️‍🔥	❤️	💜	💑	🌹
 word	愛睏	😪	😴	🫩	🥱	💤
 word	感冒	🤧
 word	感動	🥹	🥲
+word	感嘆號	！	!	‼︎	⁉︎	‽
 word	感恩	🙏
 word	感情	💕
 word	感謝	🥹	💝	🫶	🙏
@@ -199,14 +302,16 @@ word	成功	🙌	🏆
 word	我	🙋
 word	戒指	💍
 word	戲劇	🎭
+word	所以	∴
 word	手	🤚	🖐️	✋	🖖	🫳	🫴	🤌	🤲
 word	手套	🧤
-word	手指	🖖	🤌
+word	手指	☝︎	☞	☟	☜	☛	☚	🖖	🤌
 word	手機	📱
 word	手機仔	📱
 word	手錶	⌚
 word	手風琴	🪗
 word	打	👊
+word	打叉	✗	✘	×	☒	✕	✖︎	⨉	╳
 word	打球	⛹️
 word	批	💌	✉️
 word	技工	🧑‍🔧
@@ -219,24 +324,31 @@ word	拍拚	💪
 word	拍架	🫯
 word	拜拜	👋
 word	拜託	🥺	🙏	🙇
+word	括弧	（）	()	［］	[]	｛｝	{}	〔〕	〖〗
+word	括號	（）	()	「」	『』	《》	〈〉	【】	[]
 word	拳頭	✊	👊	🤛	🤜
+word	指令	⌘
 word	指紋	🫆
 word	振動	🫨
 word	捷運	🚇
 word	掃帚	🧹
 word	排球	🏐
 word	掣一趒	😲	😱
+word	控制	⌃	⎈
 word	推	🫷	🫸
 word	插頭	🔌
+word	換行	↵	⏎	↩︎	⤶	␤	¶
 word	握手	🤝
 word	搖頭	🙂‍↔️
 word	撞	💥
 word	撞球	🎱
-word	播放	▶️
+word	播放	▶︎	▷	⏯︎	▸	►	▶️
+word	撲克牌	♠︎	♥︎	♦︎	♣︎	♤	♡	♢	♧
 word	擋	🫷	🫸
 word	操煩	😟
 word	擔心	😟
 word	攝影機	📹
+word	攝氏	℃	°C
 word	攬	🤗	🫂
 word	收據	🧾
 word	收音機	📻
@@ -247,26 +359,40 @@ word	救命	🆘
 word	救護車	🚑
 word	教堂	⛪
 word	敬禮	🫡
+word	數字	①	②	③	④	⑤	⑥	⑦	⑧
+word	數學	＋	−	×	÷	＝	±	√	∞
 word	文件	📄
 word	斑馬	🦓
+word	斜線	／	/	＼	\	⁄	∕	╱	╲
+word	斜角	↗︎	↘︎	↙︎	↖︎	⤡	⤢
 word	斧頭	🪓
+word	新台幣	NT$	NT＄
+word	方向	⇒	⇐	⇑	⇓	⇗	⇘	⇙	⇖
 word	施工	🚧
 word	旅館	🏨
+word	旋轉	↻	↺	⟳	⟲	⤾	⤿	⥀	⥁
 word	日出	🌄
+word	日圓	¥	￥	JP¥
 word	日頭	☀️	🌞
 word	日頭花	🌻
-word	星	💫	⭐	🌟
-word	星仔	⭐
+word	星	★	☆	✦	✧	💫	⭐	🌟
+word	星仔	☆	★	✩	✪	✯	✧	✦	⭐
+word	星宿	♎︎	♏︎	♐︎	♑︎	♒︎	♓︎
+word	星座	♈︎	♉︎	♊︎	♋︎	♌︎	♍︎
 word	是	🙂‍↕️
-word	時間	🕐
+word	時間	⌚︎	⏰︎	⌛︎	⏳︎	㏂	㏘	🕐
 word	暈	😵	😵‍💫
-word	暫停	⏸️
+word	暫停	⏸︎	‖	⏯︎	⏸️
+word	書名	《》	〈〉	︽︾	︿﹀
+word	書名號	《》	〈〉	︽︾	︿﹀
 word	會使	👌	🙆
 word	月	🌙
-word	月娘	🌙
+word	月娘	☽	☾	☪︎	🌙
 word	月餅	🥮
 word	朋友	🧑‍🤝‍🧑
 word	望遠鏡	🔭
+word	東北	↗︎	⇗	⬈
+word	東南	↘︎	⇘	⬊
 word	果汁	🍹
 word	柑仔	🍊
 word	柑仔色	🧡
@@ -274,15 +400,21 @@ word	柑仔蜜	🍅
 word	查埔人	👨
 word	查某人	👩
 word	栗子	🌰
+word	格仔	☐	☑︎	☒	□	■	▣	▤	▥
 word	桃仔	🍑
+word	框	【】	〔〕	［］	[]	〖〗	〘〙	〚〛	⟦⟧
 word	桌球	🏓
+word	梅花	♣︎	♧
 word	梨	🍐
 word	梨仔	🍐
+word	棋	♚	♛	♜	♝	♞	♟︎
 word	棒球	⚾
 word	棺木	⚰️
 word	椅仔	🪑
 word	椰子	🥥
-word	樂譜	🎼
+word	樂譜	𝄞	𝄢	𝄡	♯	♭	♮	𝄐	🎼
+word	標點	，	。	、	！	？	：	；	……
+word	標點符號	,	.	!	?	:	;	…	—
 word	樹	🌳
 word	樹仔	🌳
 word	橄欖	🫒
@@ -290,6 +422,7 @@ word	橙色	🧡
 word	機器人	🤖
 word	機車	🏍️	🛵
 word	機長	🧑‍✈️
+word	橫線	—	——	–	―	＿	_	￣	─
 word	檨仔	🥭
 word	檸檬	🍋
 word	櫻桃	🍒
@@ -302,7 +435,10 @@ word	歡呼	🙌
 word	歡喜	🎉	✨	😄	😀	😃	😊	🥳	🙌
 word	歡歡喜喜	😄
 word	歡迎	🤗
-word	正爿	👉
+word	正手	→	↗︎	↘︎	⇢
+word	正方形	□	■	▢	▣	▪︎	▫︎	◼︎	◻︎
+word	正爿	→	⇨	⇒	➡︎	↗︎	↘︎	👉
+word	正確	✓	✔︎	☑︎	○
 word	歪	🫪
 word	歹	😈	👎
 word	歹勢	😅	☺️	🫣	😬	😳	😓	🙈	🙇
@@ -310,12 +446,15 @@ word	歹過	💔
 word	死	😵	💀
 word	死人	💀
 word	殭屍	🧟
+word	段落	¶	§	§§	❡
 word	毋好	🙅
 word	毋愛	🙂‍↔️
 word	毋是	🙂‍↔️
 word	毋知	🤷
 word	毋通	🙅
 word	毒	☠️
+word	比例	∶	∷	:	／	%
+word	比較	<	>	≤	≥	≠	≈	≪	≫
 word	氣	😤	😡	💢
 word	氣力	💪
 word	氣球	🎈
@@ -331,8 +470,8 @@ word	汗	💦
 word	汽車	🚗
 word	沙漠	🏜️
 word	法官	🧑‍⚖️
-word	波浪	🌊
-word	注意	☝️
+word	波浪	～	~	〜	∼	≋	〰︎	🌊
+word	注意	※	⚠︎	‼︎	❗	☝️
 word	洋蔥	🧅
 word	洋裝	👗
 word	洗浴	🛀
@@ -353,9 +492,13 @@ word	消防隊員	🧑‍🚒
 word	涼鞋	👡
 word	清真寺	🕌
 word	清酒	🍶
+word	減	−	－	-
+word	減法	−	－	⊖
+word	減號	−	-	－	⊖	➖
 word	游泳	🏊
 word	湯	🍲
 word	湯匙	🥄
+word	溫度	℃	℉	°	K
 word	溫度計	🌡️
 word	溫暖	🧡
 word	溫泉	♨️
@@ -390,12 +533,13 @@ word	無線	🛜
 word	無聊	🙄
 word	無言	😐	😑	😶
 word	無話	🤐	😶
+word	無限	∞	∝
 word	煙火	🎆	🎇
 word	煩惱	😟	😦	😥
 word	熱	🫠	🥵
 word	熱情	❤️‍🔥
 word	爆炸	🤯	💥
-word	版權	©️
+word	版權	©︎	℗	©️
 word	牛	🐮
 word	牛仔	🤠
 word	牛仔褲	👖
@@ -422,6 +566,7 @@ word	生日	🥳	🎂	🎈
 word	生日快樂	🎂
 word	生氣	😡
 word	田蛤仔	🐸
+word	男性	♂︎
 word	畢業	🎓
 word	番茄	🍅
 word	番薯	🍠
@@ -438,8 +583,10 @@ word	發財	🤑
 word	白	🤍
 word	白目	🙄
 word	白色	🤍
+word	白話字	ⁿ	o͘	O͘
 word	白賊	🤥
 word	白飯	🍚
+word	百分比	％	%	‰	‱
 word	百貨公司	🏬
 word	皮鞋	👞
 word	目屎	🥲	🥹	😢	😭
@@ -448,9 +595,11 @@ word	目擊者	👁️‍🗨️
 word	目睭	😉	👁️
 word	目鏡	🤓	👓
 word	直升機	🚁
+word	直線	｜	|	‖	∣	∥	│	┃	║
 word	相愛	💞	💕	💏	💑
 word	相拍	🫯
 word	相罵	🫯
+word	省略	……	…	⋯⋯	⋯	...	⋮	⋱	⋰
 word	看	🧐
 word	看無	🙈
 word	真好	👍
@@ -458,26 +607,36 @@ word	真媠	😍
 word	真讚	🤩
 word	睏	😪	😴	💤	🛌
 word	睏眠	😴	💤
+word	短線	-	‐	‑	–	﹣	－
 word	石頭	🪨
 word	研究	🧐
 word	破病	😷	🤒
 word	碗	🥣
+word	確認	✓	☑︎	✔︎
 word	祈禱	🛐
 word	禮物	💝	🎁
 word	秋天	🍂
 word	科學家	🧑‍🔬
 word	秘密	🤫	🤐	🙊
+word	移動	⇥	⇤	⇞	⇟	↖︎	↘︎	⤒	⤓
 word	種子	🌱
 word	空	🕳️
+word	空白	␣	␠	⎵
+word	空白鍵	␣	⎵	␠
+word	立方	³	㎥
 word	章魚	🐙
 word	笑	😂	🤣	😆	😄	😀	😁	😊	🤭
 word	笑咍咍	😃	😄	😆	🤣
 word	笑容	😀	😄	🙂	😺
 word	笑微微	🙂	😊	☺️
 word	笑死	🤣	😂
+word	符號	※	＊	＠	＃	＆	％	§	†
 word	第一	🥇
 word	筆	🖊️
+word	等於	＝	=	≠	≈	≡	≅	≒	≜
 word	算盤	🧮
+word	箭	→	←	↑	↓	➜	➝	➞	➤
+word	箭頭	↑	↗︎	→	↘︎	↓	↙︎	←	↖︎
 word	箸	🥢
 word	籃球	🏀
 word	粉紅	🩷
@@ -488,6 +647,7 @@ word	糖	🍬	🍭
 word	糖仔	🍬	🍭
 word	紅	❤️
 word	紅包	🧧
+word	紅心	♥︎	♡
 word	紅綠燈	🚥
 word	紅色	❤️
 word	紅酒	🍷
@@ -497,15 +657,21 @@ word	結婚	💍
 word	結束	🔚
 word	綠	💚
 word	綠色	💚
+word	網址	://	/	.	@	#	&	?
 word	網球	🎾
 word	綿羊	🐑
 word	緊	🏃
 word	緊張	😬	😰
+word	線條	─	━	┄	┅	┈	┉	═	╱
 word	緣投	😎
+word	編號	⑴	⑵	⑶	⑷	⑸	⑹	⑺	⑻
+word	總數	∑	Σ
 word	總舖師	🧑‍🍳
 word	罵	🤬	🗯️
+word	羅馬	Ⅰ	Ⅱ	Ⅲ	Ⅳ	Ⅴ	Ⅵ	Ⅶ	Ⅷ
 word	羊	🐏
-word	美金	💵
+word	美元	US$	$	¢
+word	美金	US$	$	＄	¢	💵
 word	羽毛	🪶
 word	翕相	🤳	📷
 word	老師	🧑‍🏫
@@ -518,6 +684,7 @@ word	聖誕樹	🎄
 word	聖誕節	🎅	🎄
 word	聖誕老人	🎅
 word	聯絡	🤙
+word	聲調	ˊ	ˋ	ˇ	ˆ	ˉ	˙	˪	˫
 word	聽無	🙉
 word	聽筒	📞
 word	肉	🥩
@@ -529,8 +696,10 @@ word	船	🚢
 word	艱苦	😖	😣	😩	😫
 word	芒果	🥭
 word	花	💐	🌸	🌺	🌼	🌷
+word	花仔	✿	❀	❁	❃	❋	✾	❊	❉
+word	花樣	✧	✦	❖	❈	✺	✵	✳︎	✴︎
 word	苦笑	😅	🥲
-word	英鎊	💷
+word	英鎊	£	￡	💷
 word	茄	🍆
 word	茄仔	🍆
 word	茫	😶‍🌫️
@@ -542,6 +711,7 @@ word	草藥	🌿
 word	菜	🥬	🥗
 word	菜刀	🔪
 word	菜花	🥦
+word	華氏	℉	°F
 word	落雨	🌧️
 word	落雪	❄️
 word	著火	🔥
@@ -561,6 +731,8 @@ word	藥丸	💊
 word	蘋果	🍎	🍏
 word	蘑菇	🍄
 word	虎	🐯
+word	號數	㊀	㊁	㊂	㊃	㊄	㊅	㊆	㊇
+word	號碼	№	#	＃	①	②	③
 word	虹	🌈
 word	虼蚻	🪳
 word	蚵仔	🦪
@@ -595,18 +767,26 @@ word	衫	👕
 word	袂使	🙅
 word	袂爽	😒	🙄
 word	褲	👖
+word	西北	↖︎	⇖	⬉
+word	西南	↙︎	⇙	⬋
+word	西洋棋	♔	♕	♖	♗	♘	♙
 word	西瓜	🍉
 word	親	😘	😗	😚	😙	😽	💋	💏
+word	角度	°	′	″	∠	∟	∡	∢
 word	計程車	🚕
+word	計算	+	-	×	÷	=	%	±	≈
 word	討厭	😒
-word	註冊	®️
+word	記號	※	＊	#	@	&	†	‡	⁂
+word	註冊	®︎	®️
+word	註解	※	†	‡	§	⁎	⁑	⁂
 word	話	💬	🗨️
+word	調號	ˊ	ˋ	ˆ	ˇ	ˉ	˙	♯	♭
 word	請	💁
 word	講	💬
 word	講白賊	🤥
 word	講笑	😜	😝
 word	講話	💬	🗨️
-word	警告	⚠️
+word	警告	⚠︎	☢︎	☣︎	⚡︎	☠︎	⚠️
 word	警察	👮
 word	警車	🚓
 word	讀冊	🤓	📚
@@ -616,6 +796,7 @@ word	豬	🐷
 word	貓	😺	😻	😼	🙀	😾	🐱
 word	貓仔	😸	😹	😽	😿	🐱
 word	貓頭鷹	🦉
+word	貨幣	$	＄	¥	€	£	₩	₹	¢
 word	貨車	🚚
 word	資訊	ℹ️
 word	賓館	🏩
@@ -633,25 +814,38 @@ word	路	🛣️
 word	跳舞	💃	🕺
 word	車	🚗
 word	車站	🚉
+word	輕聲	--	·
 word	輪椅	🦽
+word	轉向	↪︎	↷	↻	⟳	↬
+word	轉彎	↰	↱	↲	↳	⤴︎	⤵︎	↪︎	↩︎
 word	轎車	🚘
 word	辣	🌶️
 word	辣椒	🌶️
 word	農民	🧑‍🌾
+word	退出	⎋	⏏︎
+word	退後	⌫	⇤	↤
+word	送出	⏎	↵	⌤	↩︎
+word	逗點	，	,	﹐
+word	速度	⏩︎	⏪︎	⏭︎	⏮︎	⏫︎	⏬︎
+word	連字符	-	‐	‑	–	—	―	－	--
 word	連結	🔗
 word	過年	🥳	🎆	🎊	🧧
-word	郵件	✉️
+word	選擇	⌥	⎇
+word	郵件	✉︎	〒	〠	✉️
 word	酒	🍷	🍺
 word	酒醉	🥴
 word	醉	🥴
 word	醫生	🧑‍⚕️
 word	醫院	🏥
+word	重複	↻	↺	⟳	⟲	〃	々
+word	重量	㎎	㎏	㎍
 word	野牛	🦬
 word	金爍爍	✨
 word	金牌	🥇
 word	針筒	💉
 word	釣魚	🎣
 word	鉛筆	✏️
+word	鉤	✓	✔︎	☑︎	√
 word	銀牌	🥈
 word	銀行	🏦
 word	銅牌	🥉
@@ -659,16 +853,29 @@ word	鋼琴	🎹
 word	鋼筆	🖋️
 word	錄影帶	📼
 word	錄製	⏺️
+word	錄音	⏺︎	●	◉
 word	錢	🤑	💰
+word	錯	✗	✘	×	☒	✕
+word	鍵盤	⌨︎	⇧	⌘	⌥	⌃	⇥	⌫	⏎
 word	鎖匙	🔑
 word	鐵馬	🚲
+word	長度	㎜	㎝	㎞	′	″
 word	門票	🎫
 word	閃爍	✨
-word	閃電	🌩️	⚡
+word	閃電	ϟ	⚡︎	☇	🌩️	⚡
+word	開	（	(	「	『	《	〈	【	〔
 word	開花	🌼
+word	開關	⏻	⏼	⏽	⭘
+word	關	）	)	」	』	》	〉	】	〕
 word	阿公	👴
 word	阿媽	👵
-word	陰陽	☯️
+word	除	÷	∕
+word	除法	÷	/	∕	⁄	⊘
+word	陰陽	☯︎	⚊	⚋	☯️
+word	集合	∅	∈	∉	∪	∩	⊂	⊃	ℕ
+word	雙向	↔︎	↕︎	⇔	⇕	⇆	⇄
+word	雙數	②	④	⑥	⑧	⑩	⑫	⑭	⑯
+word	雙線	═	║	╔	╗	╚	╝	╬
 word	雞	🐔
 word	雞仔	🐥
 word	雞卵	🥚
@@ -677,15 +884,18 @@ word	雞肉	🍗
 word	雨	🌧️
 word	雨傘	☂️
 word	雨遮	☂️
-word	雪	❄️
+word	雪	❄︎	❅	❆	☃︎	❄️
 word	雲	☁️
+word	零	⓪	⓿	〇	⁰	₀	０
 word	雷	🌩️
+word	電子批	@	＠	✉︎
 word	電梯	🛗
 word	電池	🔋
+word	電源	⏻	⏼	⏽
 word	電火	💡
 word	電腦	💻	🖥️
 word	電視	📺
-word	電話	🤙	☎️
+word	電話	☎︎	☏	℡	✆	🤙	☎️
 word	震動	🫨
 word	霧	😶‍🌫️
 word	露營	🏕️
@@ -693,13 +903,23 @@ word	露螺	🐌
 word	青色	💚
 word	青菜	🥬	🥗
 word	靜音	🔕
+word	面積	㎡	㎟	㎠	㎢	㏊
 word	鞋	👟
 word	鞠躬	🙇
-word	音樂	🎶
-word	音符	🎵
-word	頂懸	👆	⬆️
-word	頂面	🔝	⬆️	👆
+word	音樂	♫	♪	♬	♩	𝄞	𝄢	🎶
+word	音標	ˈ	ˌ	ː	ˑ	ʰ	ʔ	ŋ	ə
+word	音符	♪	♫	♬	♩	♭	♯	♮	🎵
+word	音階	♭	♮	♯	𝄪	𝄫
+word	頂	↑	⇧
+word	頂懸	↑	⇧	⤒	↟	⤴︎	👆	⬆️
+word	頂晡	㏂
+word	頂爿	↑	⇧	↖︎	↗︎
+word	頂面	↑	⇧	⇑	↥	🔝	⬆️	👆
+word	頂頭	↑	⇧	⬆︎	⤊
+word	項目	•	◦	▪︎	▫︎	‣	⁃	◆	◇
+word	頓號	、	､	﹑
 word	領帶	👔
+word	頭尾	⇤	⇥	↤	↦
 word	頭疼	🤕	🤦
 word	頭盔	🪖
 word	頭眩	😵	😵‍💫
@@ -719,13 +939,15 @@ word	馬	🐴
 word	馬桶	🚽
 word	馬鈴薯	🥔
 word	驚	🫢	🫣	😮	😯	😳	😦	😧	😨
-word	驚嘆號	❣️
+word	驚嘆號	！	!	‼︎	⁉︎	⁈	‽	❣️
 word	驚奇	😮
 word	驚惶	😰
 word	驚著	🫨	🤯	😲	😨	😱	🙀
 word	骨力	💪
 word	骨頭	🦴
+word	骰仔	⚀	⚁	⚂	⚃	⚄	⚅
 word	高鐵	🚄
+word	高音	𝄞
 word	鬥陣	🤝
 word	鬧鐘	⏰
 word	鬱卒	😔
@@ -750,10 +972,15 @@ word	麵包	🍞
 word	黃	💛
 word	黃昏	🌆
 word	黃色	💛
+word	點	·	•	・	．
+word	點仔	·	•	・	．	‧	･	∙	⋅
 word	點心	🍰
+word	點點	…	⋯	……	··	••	⋮
 word	鼓掌	👏
 word	鼻	👃
 word	鼻仔	👃
+word	鼻音	ⁿ	ᴺ
+word	齒盤	⌨︎	⇧	⌘	⌥	⌃	⇥	⌫	⏎
 word	龍	🐲
 word	龍捲風	🌪️
 word	龍蝦	🦞
@@ -806,3 +1033,345 @@ common	sim	心
 common	ai	愛
 tl	tsan	讚
 poj	chan	讚
+tl	tsinnthau	箭頭
+poj	chinnthau	箭頭
+tl	tsinn	箭
+poj	chinn	箭
+common	honghiong	方向
+tl	tingkuan	頂懸
+poj	tengkoan	頂懸
+tl	tingthau	頂頭
+poj	tengthau	頂頭
+common	ekha	下跤
+common	ete	下底
+tl	toping	倒爿
+poj	topeng	倒爿
+tl	tsiannping	正爿
+poj	chiannpeng	正爿
+tl	totshiu	倒手
+poj	tochhiu	倒手
+tl	tsianntshiu	正手
+poj	chiannchhiu	正手
+common	tangpak	東北
+common	tanglam	東南
+common	saipak	西北
+common	sailam	西南
+tl	tshuahkak	斜角
+poj	chhoahkak	斜角
+common	tuikak	對角
+common	siongha	上下
+tl	tsoiu	左右
+poj	choiu	左右
+common	sianghiong	雙向
+tl	laihue	來回
+poj	laihoe	來回
+tl	tnguan	轉彎
+poj	tngoan	轉彎
+tl	suantsuan	旋轉
+poj	soanchoan	旋轉
+common	totng	倒轉
+tl	tsuanhiong	轉向
+poj	choanhiong	轉向
+common	tionghok	重複
+tl	tshiutsi	手指
+poj	chhiuchi	手指
+tl	tuasia	大寫
+poj	toasia	大寫
+tl	tuapunji	大本字
+poj	toapunji	大本字
+tl	khipuann	齒盤
+poj	khipoann	齒盤
+tl	kianpuann	鍵盤
+poj	kianpoann	鍵盤
+tl	tsiling	指令
+poj	chileng	指令
+tl	bingling	命令
+poj	bengleng	命令
+tl	khongtse	控制
+poj	khongche	控制
+tl	suantik	選擇
+poj	soantek	選擇
+tl	uannhang	換行
+poj	oannhang	換行
+tl	sangtshut	送出
+poj	sangchhut	送出
+common	khangpeh	空白
+common	khangpehkian	空白鍵
+tl	tshusiau	取消
+poj	chhusiau	取消
+tl	thetshut	退出
+poj	thechhut	退出
+common	theau	退後
+common	santi	刪除
+common	itong	移動
+tl	khaikuan	開關
+poj	khaikoan	開關
+tl	tianguan	電源
+poj	tiangoan	電源
+common	pohong	播放
+tl	tsiamthing	暫停
+poj	chiamtheng	暫停
+tl	thingtsi	停止
+poj	thengchi	停止
+common	liokim	錄音
+tl	tautua	倒帶
+poj	tautoa	倒帶
+common	soktoo	速度
+tl	kuatho	括號
+poj	koatho	括號
+tl	kuathoo	括弧
+poj	koathoo	括弧
+tl	tuakuatho	大括號
+poj	toakoatho	大括號
+common	inho	引號
+common	iniong	引用
+tl	subingho	書名號
+poj	subengho	書名號
+tl	tsumia	書名
+poj	chumia	書名
+tl	tsittui	一對
+poj	chittui	一對
+common	phiautiam	標點
+common	phiautiamhuho	標點符號
+common	kutiam	句點
+common	kuho	句號
+common	tuitiam	逗點
+common	tunho	頓號
+common	mngho	問號
+tl	kingthanho	驚嘆號
+poj	kengthanho	驚嘆號
+common	kamthanho	感嘆號
+common	mooho	冒號
+common	hunho	分號
+tl	singliok	省略
+poj	sengliok	省略
+common	tiamtiam	點點
+common	tiama	點仔
+common	lianjihu	連字符
+common	khinsiann	輕聲
+common	phinnim	鼻音
+tl	huainnsuann	橫線
+poj	hoainnsoann	橫線
+tl	tesuann	短線
+poj	tesoann	短線
+tl	titsuann	直線
+poj	titsoann	直線
+tl	tshuahsuann	斜線
+poj	chhoahsoann	斜線
+common	pholong	波浪
+common	huho	符號
+common	kiho	記號
+tl	tshamkho	參考
+poj	chhamkho	參考
+tl	tsukai	註解
+poj	chukai	註解
+tl	tuannloh	段落
+poj	toannloh	段落
+common	hangbok	項目
+tl	tsingkhak	正確
+poj	chengkhak	正確
+common	khakjin	確認
+tl	phahtshe	打叉
+poj	phahchhe	打叉
+common	keha	格仔
+common	innkhian	圓圈
+tl	innhing	圓形
+poj	innheng	圓形
+tl	tsiannhonghing	正方形
+poj	chiannhongheng	正方形
+tl	sikakhing	四角形
+poj	sikakheng	四角形
+tl	sannkakhing	三角形
+poj	sannkakheng	三角形
+common	sannkak	三角
+common	gookak	五角
+common	lakkak	六角
+common	sipji	十字
+common	sipjike	十字架
+tl	tshenna	星仔
+poj	chhenna	星仔
+tl	huea	花仔
+poj	hoea	花仔
+tl	hueiunn	花樣
+poj	hoeiunn	花樣
+tl	simkuann	心肝
+poj	simkoann	心肝
+tl	suanntiau	線條
+poj	soanntiau	線條
+common	sikak	四角
+common	soohak	數學
+common	kesng	計算
+common	kaho	加號
+common	kiamho	減號
+tl	kahuat	加法
+poj	kahoat	加法
+tl	kiamhuat	減法
+poj	kiamhoat	減法
+common	kekiam	加減
+tl	singhuat	乘法
+poj	senghoat	乘法
+tl	tuhuat	除法
+poj	tuhoat	除法
+tl	tingi	等於
+poj	tengi	等於
+common	pikau	比較
+tl	tuai	大於
+poj	toai	大於
+common	sioi	小於
+tl	tshaputto	差不多
+poj	chhaputto	差不多
+common	bohan	無限
+common	pile	比例
+common	pahhunpi	百分比
+tl	tsitpuann	一半
+poj	chitpoann	一半
+common	hunsoo	分數
+common	sannhun	三分
+common	sihun	四分
+common	pehhun	八分
+tl	pinghong	平方
+poj	penghong	平方
+common	liphong	立方
+tl	pinghongkin	平方根
+poj	penghongkin	平方根
+tl	inntsiulut	圓周率
+poj	innchiulut	圓周率
+common	kaktoo	角度
+common	kiho	幾何
+tl	pinghing	平行
+poj	pengheng	平行
+common	suitit	垂直
+common	inui	因為
+common	sooi	所以
+tl	tsiphap	集合
+poj	chiphap	集合
+tl	kautsip	交集
+poj	kauchip	交集
+common	pauham	包含
+tl	tsuntsai	存在
+poj	chunchai	存在
+tl	tsongsoo	總數
+poj	chongsoo	總數
+common	sooji	數字
+common	tansoo	單數
+common	siangsoo	雙數
+common	pianho	編號
+common	homa	號碼
+common	loma	羅馬
+tl	tsapit	十一
+poj	chapit	十一
+tl	tsapji	十二
+poj	chapji	十二
+tl	tsapsann	十三
+poj	chapsann	十三
+tl	tsapsi	十四
+poj	chapsi	十四
+tl	tsapgoo	十五
+poj	chapgoo	十五
+tl	tsaplak	十六
+poj	chaplak	十六
+tl	tsaptshit	十七
+poj	chapchhit	十七
+tl	tsappeh	十八
+poj	chappeh	十八
+tl	tsapkau	十九
+poj	chapkau	十九
+tl	jitsap	二十
+poj	jichap	二十
+common	tanui	單位
+common	untoo	溫度
+common	toosoo	度數
+common	liapsi	攝氏
+common	tngtoo	長度
+common	konghun	公分
+tl	kongtshioh	公尺
+poj	kongchhioh	公尺
+common	kongli	公里
+tl	bintsik	面積
+poj	binchek	面積
+common	tiongliong	重量
+common	kongkin	公斤
+common	iongliong	容量
+common	sikan	時間
+tl	tingpoo	頂晡
+poj	tengpoo	頂晡
+common	epoo	下晡
+tl	huepe	貨幣
+poj	hoepe	貨幣
+tl	guape	外幣
+poj	goape	外幣
+common	taipe	台幣
+common	bikim	美金
+tl	biguan	美元
+poj	bigoan	美元
+tl	jituan	日圓
+poj	jitoan	日圓
+common	jinbinpe	人民幣
+tl	ingpong	英鎊
+poj	engpong	英鎊
+tl	tiantsuphe	電子批
+poj	tianchuphe	電子批
+tl	kiaphue	寄批
+poj	kiaphoe	寄批
+common	iukiann	郵件
+tl	bangtsi	網址
+poj	bangchi	網址
+tl	pankhuan	版權
+poj	pankhoan	版權
+tl	tsutsheh	註冊
+poj	chuchheh	註冊
+common	siongphiau	商標
+tl	tsui	注意
+poj	chui	注意
+tl	kingko	警告
+poj	kengko	警告
+common	imhu	音符
+common	imgak	音樂
+common	gakphoo	樂譜
+common	imkai	音階
+common	sianntiau	聲調
+common	tiauho	調號
+common	thinnkhi	天氣
+common	thaiiong	太陽
+common	siamtian	閃電
+tl	singpiat	性別
+poj	sengpiat	性別
+tl	lamsing	男性
+poj	lamseng	男性
+tl	lusing	女性
+poj	luseng	女性
+common	imiong	陰陽
+tl	thaikik	太極
+poj	thaikek	太極
+tl	tshenntso	星座
+poj	chhenncho	星座
+tl	tshinnsiu	星宿
+poj	chhinnsiu	星宿
+tl	phokkhikpai	撲克牌
+poj	phokkhekpai	撲克牌
+common	angsim	紅心
+tl	buehue	梅花
+poj	boehoe	梅花
+common	taua	骰仔
+common	seiunnki	西洋棋
+common	uiki	圍棋
+tl	tingping	頂爿
+poj	tengpeng	頂爿
+tl	thaubue	頭尾
+poj	thauboe	頭尾
+common	sanntiam	三點
+tl	siangsuann	雙線
+poj	siangsoann	雙線
+common	siausoo	小數
+common	hosoo	號數
+tl	huasi	華氏
+poj	hoasi	華氏
+common	sintaipe	新台幣
+tl	tshiktshun	尺寸
+poj	chhekchhun	尺寸
+common	koim	高音
+common	keim	低音
+common	tailo	台羅
+tl	pehueji	白話字
+poj	pehoeji	白話字
+common	impiau	音標

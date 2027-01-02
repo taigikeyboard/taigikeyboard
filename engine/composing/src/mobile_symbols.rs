@@ -147,6 +147,43 @@ mod tests {
     }
 
     #[test]
+    fn text_arrows_and_pairs_are_single_candidates() {
+        for (raw, mode, expected) in [
+            ("tsinnthau", InputMode::Tl, "↑"),
+            ("chìⁿ-thâu", InputMode::Poj, "↗︎"),
+            ("ㄐㆪㄊㄠ", InputMode::Tps, "↗︎"),
+            ("tuasia", InputMode::Tl, "⇧"),
+            ("toasia", InputMode::Poj, "⇧"),
+            ("ㄉㄨㄚㄒㄧㄚ", InputMode::Tps, "⇧"),
+            ("kuat-hō", InputMode::Tl, "（）"),
+            ("koatho", InputMode::Poj, "（）"),
+            ("ㄍㄨㄚㆵㄏㄛ", InputMode::Tps, "（）"),
+            ("inho", InputMode::Tl, "「」"),
+            ("soohak", InputMode::Tl, "∞"),
+        ] {
+            let end = raw.len() as u32;
+            let picks = suggestions(raw, mode, end, &[]);
+            assert!(
+                picks.iter().any(|p| p.display_text == expected
+                    && p.hanji.as_deref() == Some(expected)
+                    && p.consumed_span_end == end),
+                "{raw}: {expected}"
+            );
+        }
+        let cells = vec![Cell {
+            display_text: "箭頭".into(),
+            hanji: Some("箭頭".into()),
+            roman: "tsìnn-thâu".into(),
+            consumed_span_end: 9,
+            ..Default::default()
+        }];
+        let picks = suggestions("tsinnthau", InputMode::Tl, 9, &cells);
+        assert_eq!(picks.len(), 8);
+        assert_eq!(insert(cells, picks)[0].display_text, "箭頭");
+        assert!(suggestions("kuatho", InputMode::English, 6, &[]).is_empty());
+    }
+
+    #[test]
     fn match_and_preserve_ids() {
         for (raw, mode) in [
             ("huannhi", InputMode::Tl),

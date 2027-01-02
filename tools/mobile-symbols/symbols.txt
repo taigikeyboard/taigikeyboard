@@ -1,0 +1,274 @@
+# Directions
+箭頭 tsinnthau/chinnthau ↑ ↗︎ → ↘︎ ↓ ↙︎ ← ↖︎
+箭 tsinn/chinn → ← ↑ ↓ ➜ ➝ ➞ ➤
+方向 honghiong ⇒ ⇐ ⇑ ⇓ ⇗ ⇘ ⇙ ⇖
+頂面 tingbin/tengbin ↑ ⇧ ⇑ ↥
+頂懸 tingkuan/tengkoan ↑ ⇧ ⤒ ↟ ⤴︎
+頂頭 tingthau/tengthau ↑ ⇧ ⬆︎ ⤊
+下跤 ekha ↓ ⇩ ⇓ ⬇︎ ↧
+下底 ete ↓ ⇩ ⤓ ↡ ⤵︎
+倒爿 toping/topeng ← ⇦ ⇐ ⬅︎ ↖︎ ↙︎
+正爿 tsiannping/chiannpeng → ⇨ ⇒ ➡︎ ↗︎ ↘︎
+倒手 totshiu/tochhiu ← ↖︎ ↙︎ ⇠
+正手 tsianntshiu/chiannchhiu → ↗︎ ↘︎ ⇢
+東北 tangpak ↗︎ ⇗ ⬈
+東南 tanglam ↘︎ ⇘ ⬊
+西北 saipak ↖︎ ⇖ ⬉
+西南 sailam ↙︎ ⇙ ⬋
+斜角 tshuahkak/chhoahkak ↗︎ ↘︎ ↙︎ ↖︎ ⤡ ⤢
+對角 tuikak ⤡ ⤢ ⤧ ⤨
+上下 siongha ↕︎ ⇅ ⇵ ⇕ ⬍ ⥮
+左右 tsoiu/choiu ↔︎ ⇄ ⇆ ⇔ ⬌ ⇋ ⇌
+雙向 sianghiong ↔︎ ↕︎ ⇔ ⇕ ⇆ ⇄
+來回 laihue/laihoe ⇄ ⇆ ⇋ ⇌ ⇅ ⇵ ↔︎
+轉彎 tnguan/tngoan ↰ ↱ ↲ ↳ ⤴︎ ⤵︎ ↪︎ ↩︎
+旋轉 suantsuan/soanchoan ↻ ↺ ⟳ ⟲ ⤾ ⤿ ⥀ ⥁
+倒轉 totng ↩︎ ↶ ↺ ⟲ ↫
+轉向 tsuanhiong/choanhiong ↪︎ ↷ ↻ ⟳ ↬
+重複 tionghok ↻ ↺ ⟳ ⟲ 〃 々
+手指 tshiutsi/chhiuchi ☝︎ ☞ ☟ ☜ ☛ ☚
+# Keyboard and controls
+大寫 tuasia/toasia ⇧ ⇪ ⬆︎
+大本字 tuapunji/toapunji ⇧ ⇪
+齒盤 khipuann/khipoann ⌨︎ ⇧ ⌘ ⌥ ⌃ ⇥ ⌫ ⏎
+鍵盤 kianpuann/kianpoann ⌨︎ ⇧ ⌘ ⌥ ⌃ ⇥ ⌫ ⏎
+指令 tsiling/chileng ⌘
+命令 bingling/bengleng ⌘
+控制 khongtse/khongche ⌃ ⎈
+選擇 suantik/soantek ⌥ ⎇
+換行 uannhang/oannhang ↵ ⏎ ↩︎ ⤶ ␤ ¶
+送出 sangtshut/sangchhut ⏎ ↵ ⌤ ↩︎
+空白 khangpeh ␣ ␠ ⎵
+空白鍵 khangpehkian ␣ ⎵ ␠
+取消 tshusiau/chhusiau ⎋ ✕ ⨉ ⊗
+退出 thetshut/thechhut ⎋ ⏏︎
+退後 theau ⌫ ⇤ ↤
+刪除 santi ⌫ ⌦ ␡ ✕
+移動 itong ⇥ ⇤ ⇞ ⇟ ↖︎ ↘︎ ⤒ ⤓
+開關 khaikuan/khaikoan ⏻ ⏼ ⏽ ⭘
+電源 tianguan/tiangoan ⏻ ⏼ ⏽
+播放 pohong ▶︎ ▷ ⏯︎ ▸ ►
+暫停 tsiamthing/chiamtheng ⏸︎ ‖ ⏯︎
+停止 thingtsi/thengchi ⏹︎ ■ ◼︎
+錄音 liokim ⏺︎ ● ◉
+倒帶 tautua/tautoa ⏪︎ ⏮︎ ◀︎ ◁
+速度 soktoo ⏩︎ ⏪︎ ⏭︎ ⏮︎ ⏫︎ ⏬︎
+# Punctuation and pairs
+括號 kuatho/koatho （） () 「」 『』 《》 〈〉 【】 []
+括弧 kuathoo/koathoo （） () ［］ [] ｛｝ {} 〔〕 〖〗
+大括號 tuakuatho/toakoatho ｛｝ {} 【】 〖〗 〔〕 ⟦⟧
+框 khing/kheng 【】 〔〕 ［］ [] 〖〗 〘〙 〚〛 ⟦⟧
+引號 inho 「」 『』 “ ” ‘ ’ “” ‘’
+引用 iniong “” ‘’ "" '' «» ‹› „“ 「」
+書名號 subingho/subengho 《》 〈〉 ︽︾ ︿﹀
+書名 tsumia/chumia 《》 〈〉 ︽︾ ︿﹀
+一對 tsittui/chittui （） 「」 『』 《》 〈〉 【】 〔〕 〖〗
+開 khui （ ( 「 『 《 〈 【 〔
+關 kuan/koan ） ) 」 』 》 〉 】 〕
+標點 phiautiam ， 。 、 ！ ？ ： ； ……
+標點符號 phiautiamhuho , . ! ? : ; … —
+句點 kutiam 。 . ． ﹒
+句號 kuho 。 . ．
+逗點 tuitiam ， , ﹐
+頓號 tunho 、 ､ ﹑
+問號 mngho ？ ? ⁇ ⁈ ⁉︎ ‽
+驚嘆號 kingthanho/kengthanho ！ ! ‼︎ ⁉︎ ⁈ ‽
+感嘆號 kamthanho ！ ! ‼︎ ⁉︎ ‽
+冒號 mooho ： : ﹕ ∶
+分號 hunho ； ; ﹔
+省略 singliok/sengliok …… … ⋯⋯ ⋯ ... ⋮ ⋱ ⋰
+點點 tiamtiam … ⋯ …… ·· •• ⋮
+點仔 tiama · • ・ ． ‧ ･ ∙ ⋅
+連字符 lianjihu - ‐ ‑ – — ― － --
+輕聲 khinsiann -- ·
+鼻音 phinnim ⁿ ᴺ
+橫線 huainnsuann/hoainnsoann — —— – ― ＿ _ ￣ ─
+短線 tesuann/tesoann - ‐ ‑ – ﹣ －
+直線 titsuann/titsoann ｜ | ‖ ∣ ∥ │ ┃ ║
+斜線 tshuahsuann/chhoahsoann ／ / ＼ \ ⁄ ∕ ╱ ╲
+波浪 pholong ～ ~ 〜 ∼ ≋ 〰︎
+符號 huho ※ ＊ ＠ ＃ ＆ ％ § †
+記號 kiho ※ ＊ # @ & † ‡ ⁂
+參考 tshamkho/chhamkho ※ ＊ ⁎ ⁑ ⁂ † ‡ §
+註解 tsukai/chukai ※ † ‡ § ⁎ ⁑ ⁂
+段落 tuannloh/toannloh ¶ § §§ ❡
+項目 hangbok • ◦ ▪︎ ▫︎ ‣ ⁃ ◆ ◇
+# Checks and shapes
+勾 kau ✓ ✔︎ ☑︎ √
+鉤 kau ✓ ✔︎ ☑︎ √
+正確 tsingkhak/chengkhak ✓ ✔︎ ☑︎ ○
+確認 khakjin ✓ ☑︎ ✔︎
+打叉 phahtshe/phahchhe ✗ ✘ × ☒ ✕ ✖︎ ⨉ ╳
+錯 tsho/chho ✗ ✘ × ☒ ✕
+格仔 keha ☐ ☑︎ ☒ □ ■ ▣ ▤ ▥
+圓圈 innkhian ○ ● ◎ ◯ ◉ ◌ ◍ ⦿
+圓形 innhing/innheng ● ○ ◐ ◑ ◒ ◓ ◔ ◕
+正方形 tsiannhonghing/chiannhongheng □ ■ ▢ ▣ ▪︎ ▫︎ ◼︎ ◻︎
+四角形 sikakhing/sikakheng □ ■ ◇ ◆ ◈ ◊ ▭ ▯
+三角形 sannkakhing/sannkakheng △ ▲ ▷ ▶︎ ▽ ▼ ◁ ◀︎
+三角 sannkak ◢ ◣ ◤ ◥ ◸ ◹ ◺ ◿
+五角 gookak ☆ ★ ⭑ ⭒ ⬠ ⬟
+六角 lakkak ⬡ ⬢ ⎔ ✡︎
+十字 sipji ✚ ✛ ✜ ✙ ✢ ✣ ✤ ✥
+十字架 sipjike ✝︎ ✞ ✟ ☩
+星仔 tshenna/chhenna ☆ ★ ✩ ✪ ✯ ✧ ✦
+花仔 huea/hoea ✿ ❀ ❁ ❃ ❋ ✾ ❊ ❉
+花樣 hueiunn/hoeiunn ✧ ✦ ❖ ❈ ✺ ✵ ✳︎ ✴︎
+心肝 simkuann/simkoann ♡ ♥︎ ❥ ❦ ❧
+線條 suanntiau/soanntiau ─ ━ ┄ ┅ ┈ ┉ ═ ╱
+四角 sikak ┌┐ └┘ ╭╮ ╰╯ ╔╗ ╚╝ ┏┓ ┗┛
+# Mathematics
+數學 soohak ＋ − × ÷ ＝ ± √ ∞
+計算 kesng + - × ÷ = % ± ≈
+加號 kaho + ＋ ⊕ ➕
+減號 kiamho − - － ⊖ ➖
+加法 kahuat/kahoat + ＋ ⊕
+減法 kiamhuat/kiamhoat − － ⊖
+加減 kekiam ± ∓ + −
+乘法 singhuat/senghoat × · ⋅ ∗ ⊗
+除法 tuhuat/tuhoat ÷ / ∕ ⁄ ⊘
+等於 tingi/tengi ＝ = ≠ ≈ ≡ ≅ ≒ ≜
+比較 pikau < > ≤ ≥ ≠ ≈ ≪ ≫
+大於 tuai/toai > ＞ ≥ ≧ ≫
+小於 sioi < ＜ ≤ ≦ ≪
+差不多 tshaputto/chhaputto ≈ ≒ ≃ ≅ ∼
+無限 bohan ∞ ∝
+比例 pile ∶ ∷ : ／ %
+百分比 pahhunpi ％ % ‰ ‱
+一半 tsitpuann/chitpoann ½ 1/2
+分數 hunsoo ½ ⅓ ⅔ ¼ ¾ ⅛ ⅜ ⅝
+三分 sannhun ⅓ ⅔
+四分 sihun ¼ ½ ¾
+八分 pehhun ⅛ ⅜ ⅝ ⅞
+平方 pinghong/penghong ² ㎡
+立方 liphong ³ ㎥
+平方根 pinghongkin/penghongkin √ ∛ ∜
+圓周率 inntsiulut/innchiulut π 𝜋
+角度 kaktoo ° ′ ″ ∠ ∟ ∡ ∢
+幾何 kiho △ ∠ ∟ ⊥ ∥ ≅ ∼
+平行 pinghing/pengheng ∥ ∦ ∣
+垂直 suitit ⊥ ⟂
+因為 inui ∵
+所以 sooi ∴
+集合 tsiphap/chiphap ∅ ∈ ∉ ∪ ∩ ⊂ ⊃ ℕ
+交集 kautsip/kauchip ∩ ⋂
+包含 pauham ⊃ ⊇ ⊂ ⊆ ∋ ∈
+存在 tsuntsai/chunchai ∃ ∄
+總數 tsongsoo/chongsoo ∑ Σ
+# Numbers and numbering
+數字 sooji ① ② ③ ④ ⑤ ⑥ ⑦ ⑧
+單數 tansoo ① ③ ⑤ ⑦ ⑨ ⑪ ⑬ ⑮
+雙數 siangsoo ② ④ ⑥ ⑧ ⑩ ⑫ ⑭ ⑯
+編號 pianho ⑴ ⑵ ⑶ ⑷ ⑸ ⑹ ⑺ ⑻
+號碼 homa № # ＃ ① ② ③
+羅馬 loma Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ
+零 ling/leng ⓪ ⓿ 〇 ⁰ ₀ ０
+一 tsit/chit ① ❶ ⑴ Ⅰ ⅰ ¹ ₁
+二 ji ② ❷ ⑵ Ⅱ ⅱ ² ₂
+三 sann ③ ❸ ⑶ Ⅲ ⅲ ³ ₃ ㊂
+四 si ④ ❹ ⑷ Ⅳ ⅳ ⁴ ₄ ㊃
+五 goo ⑤ ❺ ⑸ Ⅴ ⁵ ₅
+六 lak ⑥ ❻ ⑹ Ⅵ ⅵ ⁶ ₆ ㊅
+七 tshit/chhit ⑦ ❼ ⑺ Ⅶ ⅶ ⁷ ₇ ㊆
+八 peh ⑧ ❽ ⑻ Ⅷ ⅷ ⁸ ₈ ㊇
+九 kau ⑨ ❾ ⑼ Ⅸ ⅸ ⁹ ₉ ㊈
+十 tsap/chap ⑩ ❿ ⑽ Ⅹ ⅹ ㊉
+十一 tsapit/chapit ⑪ ⓫ ⑾ Ⅺ ⅺ
+十二 tsapji/chapji ⑫ ⓬ ⑿ Ⅻ ⅻ
+十三 tsapsann/chapsann ⑬ ⓭ ⒀
+十四 tsapsi/chapsi ⑭ ⓮ ⒁
+十五 tsapgoo/chapgoo ⑮ ⓯ ⒂
+十六 tsaplak/chaplak ⑯ ⓰ ⒃
+十七 tsaptshit/chapchhit ⑰ ⓱ ⒄
+十八 tsappeh/chappeh ⑱ ⓲ ⒅
+十九 tsapkau/chapkau ⑲ ⓳ ⒆
+二十 jitsap/jichap ⑳ ⓴ ⒇
+# Units, money and communication
+單位 tanui ㎜ ㎝ ㎞ ㎡ ㎥ ㎎ ㎏ ㎖
+溫度 untoo ℃ ℉ ° K
+度數 toosoo ° ℃ ℉
+攝氏 liapsi ℃ °C
+長度 tngtoo ㎜ ㎝ ㎞ ′ ″
+公分 konghun ㎝ ㎠ ㎤
+公尺 kongtshioh/kongchhioh ㎡ ㎥
+公里 kongli ㎞ ㎢
+面積 bintsik/binchek ㎡ ㎟ ㎠ ㎢ ㏊
+重量 tiongliong ㎎ ㎏ ㎍
+公斤 kongkin ㎏
+容量 iongliong ㎖ ㎗ ℓ ㎥
+時間 sikan ⌚︎ ⏰︎ ⌛︎ ⏳︎ ㏂ ㏘
+頂晡 tingpoo/tengpoo ㏂
+下晡 epoo ㏘
+貨幣 huepe/hoepe $ ＄ ¥ € £ ₩ ₹ ¢
+外幣 guape/goape € £ ¥ $ ₩ ฿ ₱ ₫
+台幣 taipe NT$ NT＄ $ ＄
+美金 bikim US$ $ ＄ ¢
+美元 biguan/bigoan US$ $ ¢
+日圓 jituan/jitoan ¥ ￥ JP¥
+人民幣 jinbinpe ¥ ￥ CN¥
+英鎊 ingpong/engpong £ ￡
+電話 tianue/tianoe ☎︎ ☏ ℡ ✆
+電子批 tiantsuphe/tianchuphe @ ＠ ✉︎
+寄批 kiaphue/kiaphoe ✉︎ 〒
+郵件 iukiann ✉︎ 〒 〠
+網址 bangtsi/bangchi :// / . @ # & ?
+版權 pankhuan/pankhoan ©︎ ℗
+註冊 tsutsheh/chuchheh ®︎
+商標 siongphiau ™︎ ®︎ ℠
+注意 tsui/chui ※ ⚠︎ ‼︎ ❗
+警告 kingko/kengko ⚠︎ ☢︎ ☣︎ ⚡︎ ☠︎
+# Music, nature and games
+音符 imhu ♪ ♫ ♬ ♩ ♭ ♯ ♮
+音樂 imgak ♫ ♪ ♬ ♩ 𝄞 𝄢
+樂譜 gakphoo 𝄞 𝄢 𝄡 ♯ ♭ ♮ 𝄐
+音階 imkai ♭ ♮ ♯ 𝄪 𝄫
+聲調 sianntiau ˊ ˋ ˇ ˆ ˉ ˙ ˪ ˫
+調號 tiauho ˊ ˋ ˆ ˇ ˉ ˙ ♯ ♭
+天氣 thinnkhi ☀︎ ☁︎ ☂︎ ☃︎ ☔︎ ☇ ☈ ❄︎
+太陽 thaiiong ☀︎ ☼ ☉
+月娘 guehniu/goehniu ☽ ☾ ☪︎
+雪 seh ❄︎ ❅ ❆ ☃︎
+閃電 siamtian ϟ ⚡︎ ☇
+性別 singpiat/sengpiat ♀︎ ♂︎ ⚥ ⚧︎
+男性 lamsing/lamseng ♂︎
+女性 lusing/luseng ♀︎
+陰陽 imiong ☯︎ ⚊ ⚋
+太極 thaikik/thaikek ☯︎
+星座 tshenntso/chhenncho ♈︎ ♉︎ ♊︎ ♋︎ ♌︎ ♍︎
+星宿 tshinnsiu/chhinnsiu ♎︎ ♏︎ ♐︎ ♑︎ ♒︎ ♓︎
+撲克牌 phokkhikpai/phokkhekpai ♠︎ ♥︎ ♦︎ ♣︎ ♤ ♡ ♢ ♧
+紅心 angsim ♥︎ ♡
+梅花 buehue/boehoe ♣︎ ♧
+骰仔 taua ⚀ ⚁ ⚂ ⚃ ⚄ ⚅
+西洋棋 seiunnki ♔ ♕ ♖ ♗ ♘ ♙
+棋 ki ♚ ♛ ♜ ♝ ♞ ♟︎
+圍棋 uiki ⚫︎ ⚪︎ ● ○
+# Additional input terms
+頂爿 tingping/tengpeng ↑ ⇧ ↖︎ ↗︎
+頭尾 thaubue/thauboe ⇤ ⇥ ↤ ↦
+三點 sanntiam … ⋯ ... ⋮ ∴ ∵
+雙線 siangsuann/siangsoann ═ ║ ╔ ╗ ╚ ╝ ╬
+小數 siausoo . ．
+號數 hosoo ㊀ ㊁ ㊂ ㊃ ㊄ ㊅ ㊆ ㊇
+華氏 huasi/hoasi ℉ °F
+新台幣 sintaipe NT$ NT＄
+尺寸 tshiktshun/chhekchhun ′ ″ ㎜ ㎝
+高音 koim 𝄞
+低音 keim 𝄢
+台羅 tailo -- -
+白話字 pehueji/pehoeji ⁿ o͘ O͘
+音標 impiau ˈ ˌ ː ˑ ʰ ʔ ŋ ə
+# Operators and additional styles
+加 ka ＋ + ⊕
+減 kiam − － -
+乘 sing/seng × ∙
+除 ti ÷ ∕
+對 tui ✓ ✔︎
+叉 tshe/chhe ✗ × ☒
+上 siong ↑ ⇧
+下 e ↓ ⇩
+左 tso/cho ← ⇦
+右 iu → ⇨
+頂 ting/teng ↑ ⇧
+點 tiam · • ・ ．
+星 tshinn/chhinn ★ ☆ ✦ ✧
