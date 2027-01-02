@@ -8,7 +8,7 @@ name: Typing latency
 # nothing. The full tables are in the run's summary.
 #
 # The budget is RIME's own times. A run with `baseline` ticked measures those
-# instead, and posts no times.
+# instead, and posts no times; run it on a branch, as its RIME is not pinned.
 on:
   schedule:
     # 09:37 Taiwan time: after Desktop nightly (08:41) has its runners, before
@@ -168,8 +168,9 @@ jobs:
         run: |
           lscpu | grep 'Model name'
           npm --prefix web ci
-          python tools/typing_latency.py --platform rime --name RIME --out out/rime
-          python tools/typing_latency.py --platform rime-ui --name RIME --rounds 3 --out out/rime-ui
+          version="$(cat desktop/target/rime/version)"
+          python tools/typing_latency.py --platform rime --name "$version" --out out/rime
+          python tools/typing_latency.py --platform rime-ui --name "$version" --rounds 3 --out out/rime-ui
           cat out/*/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -27,8 +27,10 @@ class BudgetTests(unittest.TestCase):
     def test_keys_under_the_budget_pass(self) -> None:
         self.assertFalse(self.over([15.9] * 100))
 
-    def test_a_result_on_the_limit_fails(self) -> None:
-        self.assertTrue(self.over([16.0] * 100))
+    def test_the_error_of_the_measurement_is_normal(self) -> None:
+        # 20% over 16 ms is 19.2.
+        self.assertFalse(self.over([19.1] * 100))
+        self.assertTrue(self.over([19.3] * 100))
 
     def test_one_very_slow_key_fails(self) -> None:
         self.assertTrue(self.over([1.0] * 99 + [60.0]))
@@ -38,6 +40,7 @@ class BudgetTests(unittest.TestCase):
 
     def test_startup_and_memory_over_their_limits_fail(self) -> None:
         self.assertTrue(self.over([1.0] * 100, startup_ms=250))
+        # Memory has no error to allow for.
         self.assertTrue(self.over([1.0] * 100, memory_mb=51))
 
     def test_rime_and_the_web_have_no_limit(self) -> None:
@@ -51,9 +54,9 @@ class BudgetTests(unittest.TestCase):
     def test_the_summary_marks_the_number_over_its_limit(self) -> None:
         text = typing_latency_report.markdown(report(ENGINE, [1.0] * 99 + [60.0], startup_ms=250))
         self.assertTrue(text.startswith("### Performance report: Test, engine\n"))
-        self.assertIn("| ❌ | POJ | 100 | 1.00 | 1.00 | 1.00 | >60.00 |", text)
-        self.assertIn("- ❌ startup: >250 ms, limit 200", text)
-        self.assertIn("- ✅ memory: 40 MB, limit 50", text)
+        self.assertIn("| 🟡 | POJ | 100 | 1.00 | 1.00 | 1.00 | >60.00 |", text)
+        self.assertIn("- 🟡 startup: >250 ms, limit 200", text)
+        self.assertIn("- 🟢 memory: 40 MB, limit 50", text)
 
     def test_each_key_keeps_its_fastest_round(self) -> None:
         rounds = [{"groups_us": {"tl": [1000.0, 9000.0]}}, {"groups_us": {"tl": [5000.0, 2000.0]}}]
@@ -75,20 +78,20 @@ class DiscordTests(unittest.TestCase):
 
     def test_a_platform_under_its_limits(self) -> None:
         fields = self.message({"Linux": report(ENGINE, [4.0] * 100)}, {"macOS": report(UI, [17.5] * 100)})
-        self.assertEqual(fields["🖼️ Key-to-screen latency (ms per key)"], "```\n           95% < 30  max < 100\n✅ macOS       17.5       17.5\n```")
+        self.assertEqual(fields["🖼️ Key-to-screen latency (ms per key)"], "```\n           95% < 30  max < 100\n🟢 macOS       17.5       17.5\n```")
 
     def test_the_number_over_its_limit_is_marked(self) -> None:
         fields = self.message({"macOS": report(ENGINE, [4.0] * 100)}, {"macOS": report(UI, [20.0] * 99 + [142.0])})
-        self.assertIn("✅ macOS", fields["⚙️ Engine latency (ms per key)"])
-        self.assertIn("❌ macOS       20.0     >142.0", fields["🖼️ Key-to-screen latency (ms per key)"])
+        self.assertIn("🟢 macOS", fields["⚙️ Engine latency (ms per key)"])
+        self.assertIn("🟡 macOS       20.0     >142.0", fields["🖼️ Key-to-screen latency (ms per key)"])
 
     def test_a_platform_without_a_report_is_named(self) -> None:
         fields = self.message({"Linux": report(ENGINE, [4.0] * 100), "iOS": None})
-        self.assertIn("⚠️ iOS no result", " ".join(fields["⚙️ Engine latency (ms per key)"].split()))
+        self.assertIn("⚪ iOS no result", " ".join(fields["⚙️ Engine latency (ms per key)"].split()))
 
     def test_the_web_stands_apart_without_limits(self) -> None:
         fields = self.message({"Linux": report(ENGINE, [4.0] * 100), "Web": report(WEB, [99.0] * 100, memory_mb=137)})
-        self.assertEqual(fields["💾 Memory (MB)"], "```\n            MB < 50\n✅ Linux         40\n\n                 MB\n   Web          137\n```")
+        self.assertEqual(fields["💾 Memory (MB)"], "```\n            MB < 50\n🟢 Linux         40\n\n                 MB\n   Web          137\n```")
 
     def test_no_line_wraps_on_a_phone(self) -> None:
         fields = self.message({"Windows": report(ENGINE, [999.0] * 100)}, {"Windows": report(UI, [999.0] * 100)})

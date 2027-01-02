@@ -7,7 +7,7 @@ measured the same way, but held to no limit and not marked. Every run on `main`
 but a `baseline` one posts the result to the Discord channel #performance,
 through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK` (without it
 the run warns and posts nothing). The report is for reference: a
-result over its limit is marked there and fails nothing, and no run posts to
+result well over its limit is marked there and fails nothing, and no run posts to
 #ci-alerts. The same check runs locally:
 
 ```sh
@@ -23,7 +23,7 @@ make typing-latency PLATFORM=web-ui ROUNDS=1  # or macos-ui, after `make macos-l
 
 The goal is typing at least as fast as RIME with the
 [rime-phah-taibun](https://github.com/soanseng/rime-phah-taibun) scheme, the
-other open-source Taigi input method. A result passes when it is under RIME's.
+other open-source Taigi input method. The limit is RIME's own time; § Reading the result says what is marked.
 
 | What | Limit | RIME on the three runners |
 |---|---|---|
@@ -37,14 +37,19 @@ other open-source Taigi input method. A result passes when it is under RIME's.
 
 Measured on 2027-01-01 (run 53150461228): librime 1.19.0 and the scheme's
 v1.2.4, each speed at RIME's slowest input method, and the limit is the middle
-runner. To measure again, run the workflow with `baseline` ticked, then put the
-new middle values in `tools/typing_latency.py` and here. Only that changes a
-limit, never a slowdown of ours.
+runner. Only a new measurement of RIME changes a limit, never a slowdown of ours.
+
+To measure again, by hand and when there is time: run the workflow on a branch
+with `baseline` ticked. It builds the newest release of librime and of the
+scheme (`tools/rime_baseline/build.sh`), whose versions are in the run's
+summary. Then put the middle values in `tools/typing_latency.py` and here. On a
+branch, because that code is not pinned and a run on `main` can write the build
+caches the releases restore.
 
 - The same keys go through both, and the same code counts them. RIME commits a sentence with Space where ours takes Enter. Its scheme has no Bopomofo, so ours is held to the limit of the others.
 - RIME's engine is timed until its first page of candidates is read (`tools/rime_baseline/main.c`).
 - RIME's key to screen is its own web page (`web/scripts/typing-latency-rime.mjs`), which carries a smaller dictionary than its desktop version. It is the limit of the macOS candidate window, for want of a RIME window to time there. When a sentence is committed the page saves what it learned before it draws, which the slowest key can include.
-- A result of ours over its limit is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
+- A result of ours over its limit by more than the error is measured for a second batch of rounds, and each key then counts at its fastest of twice as many as RIME had. Near a limit that leans our way.
 
 What the numbers of both are:
 
@@ -86,7 +91,8 @@ group times the text alone.
 
 ## Reading the result
 
-- ✅ is under every limit of the row. ❌ is not, and a `>` stands before the number that is over.
+- 🟢 is normal: as fast as RIME, or slower by no more than the error of the measurement. 🟡 is slower than that, and a `>` stands before the number. ⚪ is a platform without a result. It is a reference, not a contest.
+- The error is 20 % of the limit (`TOLERANCE` in `tools/typing_latency_report.py`), and nothing for memory, which hardly moves. It covers the usual spread of the hosted runners, not the slowest one: over the nine results of RIME in runs 53150461228, 53293716961 and 53302471321, the 90th percentile is 15 to 29 % over the middle, depending on the measure, and the worst 43 %. The price is that a slowdown of ours inside it is not marked.
 - The limits are the same on every platform that has them and the hosted runners differ: the slowest of the three took 1.8 times as long as the fastest. A result near its limit can pass one night and miss it the next on the same commit, and a phone or a Mac is held to a limit from Linux.
 - The times of every night are in the run's summary and its `typing-latency-<platform>` artifact.
 - When a result is over, one slow group points at that input mode; every group slow points at shared code, or at the runner when the night before was fine on the same commit.

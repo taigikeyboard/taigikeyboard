@@ -23,7 +23,8 @@ built it in desktop/target/rime, and hold it to none:
   rime-ui  web/scripts/typing-latency-rime.mjs, its page in Chromium
 
 The report marks a keystroke group's p95 or slowest key, or the engine's
-startup, CPU or memory, that is not under its limit; the web version has none.
+startup, CPU or memory, that is over its limit by more than the error of the
+measurement (TOLERANCE in typing_latency_report.py); the web version has none.
 It is for reference: only a measurement that cannot be made fails (exit 1). A
 result over a limit is measured for a second batch of rounds first, so one slow
 spell of the machine does not show. Memory counts at its highest round, so there it cannot help.
@@ -57,7 +58,7 @@ FAST_KEYS_PER_SECOND = 10
 # One round: writes the result of `typing_latency` to the path it is given.
 Round = Callable[[Path], None]
 
-# What a passing result stays under: RIME's own times, the middle of three hosted
+# What a result is marked against: RIME's own times, the middle of three hosted
 # Linux runs (docs/architecture/typing-latency.md § The limits). Only a new
 # measurement of RIME changes them.
 ENGINE_MS = {"p95": 4.6, "max": 11.9}

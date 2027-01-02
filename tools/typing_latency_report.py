@@ -17,7 +17,13 @@ import json
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-PASS, FAIL, MISSING = "✅", "❌", "⚠️"
+# A reference, not a contest: no cross and no warning sign.
+NORMAL, SLOWER, MISSING = "🟢", "🟡", "⚪"
+# The error of a measurement, for hosted runners differ in speed: the 90th
+# percentile of nine results of RIME is 15 to 29% over their middle, by measure,
+# and the worst 43%. Memory hardly moves (docs/architecture/typing-latency.md § Reading the result).
+TOLERANCE = 1.2
+EXACT = {"memory_mb"}
 GROUPS = {"tl": "TL", "tl-digits": "TL with tone numbers", "poj": "POJ", "tps": "Bopomofo (TPS)"}
 SPEED = ("p95", "max")
 # Report key -> (its name, unit, decimals, what the number stands for).
@@ -36,18 +42,19 @@ def heading(name: str, measure: str, limits: Numbers) -> str:
 
 
 def is_late(measure: str, values: Numbers, limits: Numbers) -> bool:
-    return measure in limits and values[measure] >= limits[measure]
+    """Whether the value is over its limit by more than the error of the measurement."""
+    return measure in limits and values[measure] > limits[measure] * (1 if measure in EXACT else TOLERANCE)
 
 
 def mark(measures: Iterable[str], values: Numbers, limits: Numbers) -> str:
     """Empty for numbers without a limit."""
     if not limits:
         return ""
-    return FAIL if any(is_late(measure, values, limits) for measure in measures) else PASS
+    return SLOWER if any(is_late(measure, values, limits) for measure in measures) else NORMAL
 
 
 def number(measure: str, values: Numbers, limits: Numbers, decimals: int) -> str:
-    """The value, after a `>` when it is not under its limit."""
+    """The value, after a `>` when it is over its limit, beyond the error."""
     return f"{'>' if is_late(measure, values, limits) else ''}{values[measure]:.{decimals}f}"
 
 
@@ -57,7 +64,7 @@ def slowest(report: dict) -> Numbers:
 
 
 def over(report: dict) -> bool:
-    """Whether any result is not under its limit."""
+    """Whether any result is over its limit, beyond the error."""
     return (any(is_late(measure, slowest(report), report["budget_ms"]) for measure in SPEED)
             or any(is_late(measure, report, report.get("resource_budget", {})) for measure in RESOURCES))
 
@@ -66,8 +73,9 @@ def markdown(report: dict) -> str:
     """The run's summary of one platform."""
     budget = report["budget_ms"]
     target = "engine" if "resource_budget" in report else "key to screen"
+    rule = f" {SLOWER} is more than {TOLERANCE - 1:.0%} over RIME{', any amount for memory' if 'resource_budget' in report else ''}." if budget else ""
     lines = [f"### Performance report: {report['name']}, {target}", "",
-             f"Milliseconds per key, {report['rounds']} rounds.", "",
+             f"Milliseconds per key, {report['rounds']} rounds.{rule}", "",
              f"| | Input | Keys | Half of keys | {heading('95%', 'p95', budget)} | 99% of keys | {heading('Slowest', 'max', budget)} |",
              "|---|---|---:|---:|---:|---:|---:|"]
     for row in report["groups"]:

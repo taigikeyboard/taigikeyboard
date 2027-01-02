@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the input method the typing latency limits come from, RIME with the
-# rime-phah-taibun scheme, into the folder it is given (default
-# desktop/target/rime): lib/, the scheme deployed in rime/, the timing program
-# and, for the page, docs/. Ubuntu only: librime has no Linux release to
-# download. tools/typing_latency.py --platform rime | rime-ui runs the result.
+# Builds the input method the typing latency limits come from, the newest
+# release of RIME with the newest rime-phah-taibun scheme, into the folder it is
+# given (default desktop/target/rime): lib/, the scheme deployed in rime/, the
+# timing program, `version` and, for the page, docs/. Ubuntu only: librime has
+# no Linux release to download. tools/typing_latency.py --platform rime | rime-ui
+# runs the result.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,25 +13,35 @@ mkdir -p "$out/src"
 out="$(cd "$out" && pwd)"
 src="$out/src"
 
-# checkout FOLDER REPOSITORY COMMIT
+# checkout FOLDER REPOSITORY REVISION
 checkout() {
   git init -q "$src/$1"
   git -C "$src/$1" fetch -q --depth 1 "https://github.com/$2" "$3"
   git -C "$src/$1" checkout -q FETCH_HEAD
+  echo "$2 $(git -C "$src/$1" rev-parse HEAD)"
 }
 
-checkout librime rime/librime aca772d993f3cf6a5f51e1db03e33cfa1b58cd93 # 1.19.0
-# The plugins of librime's own releases, at their commits of that day.
-checkout librime/plugins/lua hchunhui/librime-lua 40a921789af817afbd8691a2f2a08b63812f1cc0
-checkout librime/plugins/octagram lotem/librime-octagram 57d18b9f58e5284bd891d559f6bdd16cf60341e9
-checkout librime/plugins/predict rime/librime-predict 920bd41ebf6f9bf6855d14fbe80212e54e749791
-checkout phah-taibun soanseng/rime-phah-taibun 299425e8426bbbc48df7ea0bf8d5b8d9f91104df # v1.2.4
+# newest_tag REPOSITORY: its highest plain version, no moving or test tag.
+newest_tag() {
+  git ls-remote --tags --refs "https://github.com/$1" | sed 's|.*refs/tags/||' | grep -E '^v?[0-9]+(\.[0-9]+)+$' | sort -V | tail -1
+}
+# One assignment a line: a failed lookup must stop the script, and `set -e` sees
+# only the last one of a line.
+librime="$(newest_tag rime/librime)"
+scheme="$(newest_tag soanseng/rime-phah-taibun)"
+echo "RIME $librime, rime-phah-taibun $scheme" | tee "$out/version"
+checkout librime rime/librime "$librime"
+# The plugins of librime's own releases, which take their newest commits too.
+checkout librime/plugins/lua hchunhui/librime-lua HEAD
+checkout librime/plugins/octagram lotem/librime-octagram HEAD
+checkout librime/plugins/predict rime/librime-predict HEAD
+checkout phah-taibun soanseng/rime-phah-taibun "$scheme"
 # The schemes it looks other readings up in, and what they share.
-checkout prelude rime/rime-prelude f84155789a78912f7b7dada7549618a7146345b7
-checkout essay rime/rime-essay 231c194e114d0cdd33cb8efb436d31faac55b8bc
-checkout stroke rime/rime-stroke f82e1d854e8bed022a743e6bbdeb798b6193ce07
-checkout terra-pinyin rime/rime-terra-pinyin 9883eb491ee51be286767c48999a47b6749fdba6
-checkout bopomofo rime/rime-bopomofo 03edcf12bc5bcabf79a876eefc849943e8323eda
+checkout prelude rime/rime-prelude HEAD
+checkout essay rime/rime-essay HEAD
+checkout stroke rime/rime-stroke HEAD
+checkout terra-pinyin rime/rime-terra-pinyin HEAD
+checkout bopomofo rime/rime-bopomofo HEAD
 
 cmake -S "$src/librime" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" \
   -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TEST=OFF -DENABLE_LOGGING=OFF -DBUILD_MERGED_PLUGINS=ON
