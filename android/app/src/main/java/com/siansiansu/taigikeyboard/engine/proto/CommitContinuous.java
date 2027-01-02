@@ -9,11 +9,16 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * <pre>
  * v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
  * payload mirrors `Intent::CommitContinuous` (engine-side state machine
- * from Phase 4): the engine takes `pending[..consumed_bytes]` as the
- * committed segment's raw text and keeps the remainder as the new pending
- * tail. `consumed_bytes &gt;= pending.len()` becomes a final commit (exit
- * to Idle). Programmer-error inputs (out-of-range / non-char-boundary
- * `consumed_bytes`, no `script`, empty `canonical_text`) collapse to noop.
+ * from Phase 4): outside a TPS Hanji conversion, when `caret &gt; 0` or nothing
+ * is nailed the pick consumes `pending[..consumed_bytes]` within the scoped
+ * prefix `pending[..caret]`; when `caret == 0` with segments nailed the pick
+ * replaces the last nailed segment's `raw_text[..consumed_bytes]` and keeps
+ * the remainder before the existing suffix. Completing the scoped prefix or
+ * nailed segment moves the caret to the end of the remaining tail; a partial
+ * pick keeps the caret at the end of the remaining scoped slice. Empty
+ * remaining tail becomes a final commit (exit to Idle). Programmer-error
+ * inputs (out-of-range / non-char-boundary `consumed_bytes`, no `script`,
+ * empty `canonical_text`) collapse to noop.
  *
  * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
  * a TPS composition), the pick is of the word `FetchAtPos` listed: the
@@ -625,6 +630,72 @@ public  final class CommitContinuous extends
 
   }
 
+  public static final int LISTING_TOKEN_FIELD_NUMBER = 9;
+  private long listingToken_;
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   * @return Whether the listingToken field is set.
+   */
+  @java.lang.Override
+  public boolean hasListingToken() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   * @return The listingToken.
+   */
+  @java.lang.Override
+  public long getListingToken() {
+    return listingToken_;
+  }
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   * @param value The listingToken to set.
+   */
+  private void setListingToken(long value) {
+    bitField0_ |= 0x00000002;
+    listingToken_ = value;
+  }
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   */
+  private void clearListingToken() {
+    bitField0_ = (bitField0_ & ~0x00000002);
+    listingToken_ = 0L;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.CommitContinuous parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -712,11 +783,16 @@ public  final class CommitContinuous extends
    * <pre>
    * v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
    * payload mirrors `Intent::CommitContinuous` (engine-side state machine
-   * from Phase 4): the engine takes `pending[..consumed_bytes]` as the
-   * committed segment's raw text and keeps the remainder as the new pending
-   * tail. `consumed_bytes &gt;= pending.len()` becomes a final commit (exit
-   * to Idle). Programmer-error inputs (out-of-range / non-char-boundary
-   * `consumed_bytes`, no `script`, empty `canonical_text`) collapse to noop.
+   * from Phase 4): outside a TPS Hanji conversion, when `caret &gt; 0` or nothing
+   * is nailed the pick consumes `pending[..consumed_bytes]` within the scoped
+   * prefix `pending[..caret]`; when `caret == 0` with segments nailed the pick
+   * replaces the last nailed segment's `raw_text[..consumed_bytes]` and keeps
+   * the remainder before the existing suffix. Completing the scoped prefix or
+   * nailed segment moves the caret to the end of the remaining tail; a partial
+   * pick keeps the caret at the end of the remaining scoped slice. Empty
+   * remaining tail becomes a final commit (exit to Idle). Programmer-error
+   * inputs (out-of-range / non-char-boundary `consumed_bytes`, no `script`,
+   * empty `canonical_text`) collapse to noop.
    *
    * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
    * a TPS composition), the pick is of the word `FetchAtPos` listed: the
@@ -1342,6 +1418,74 @@ public  final class CommitContinuous extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+     * When present, the engine verifies it matches the live `ListingBasis`
+     * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+     * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+     * direct/synthetic callers.
+     * </pre>
+     *
+     * <code>optional uint64 listing_token = 9;</code>
+     * @return Whether the listingToken field is set.
+     */
+    @java.lang.Override
+    public boolean hasListingToken() {
+      return instance.hasListingToken();
+    }
+    /**
+     * <pre>
+     * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+     * When present, the engine verifies it matches the live `ListingBasis`
+     * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+     * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+     * direct/synthetic callers.
+     * </pre>
+     *
+     * <code>optional uint64 listing_token = 9;</code>
+     * @return The listingToken.
+     */
+    @java.lang.Override
+    public long getListingToken() {
+      return instance.getListingToken();
+    }
+    /**
+     * <pre>
+     * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+     * When present, the engine verifies it matches the live `ListingBasis`
+     * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+     * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+     * direct/synthetic callers.
+     * </pre>
+     *
+     * <code>optional uint64 listing_token = 9;</code>
+     * @param value The listingToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setListingToken(long value) {
+      copyOnWrite();
+      instance.setListingToken(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+     * When present, the engine verifies it matches the live `ListingBasis`
+     * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+     * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+     * direct/synthetic callers.
+     * </pre>
+     *
+     * <code>optional uint64 listing_token = 9;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearListingToken() {
+      copyOnWrite();
+      instance.clearListingToken();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.CommitContinuous)
   }
   @java.lang.Override
@@ -1366,10 +1510,11 @@ public  final class CommitContinuous extends
             "hanji_",
             "script_",
             "roman_",
+            "listingToken_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0002\b\u0007\u0000\u0000\u0000\u0002\u000b\u0003\u000b" +
-              "\u0004\u0208\u0005\u0208\u0006\u1208\u0000\u0007\f\b\u0208";
+              "\u0000\b\u0000\u0001\u0002\t\b\u0000\u0000\u0000\u0002\u000b\u0003\u000b\u0004\u0208" +
+              "\u0005\u0208\u0006\u1208\u0000\u0007\f\b\u0208\t\u1003\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

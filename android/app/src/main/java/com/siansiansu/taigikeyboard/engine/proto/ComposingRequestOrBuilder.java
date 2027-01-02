@@ -287,6 +287,27 @@ public interface ComposingRequestOrBuilder extends
 
   /**
    * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   * @return Whether the editBoundaryBeforeSuffix field is set.
+   */
+  boolean hasEditBoundaryBeforeSuffix();
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   * @return The editBoundaryBeforeSuffix.
+   */
+  com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix getEditBoundaryBeforeSuffix();
+
+  /**
+   * <pre>
    * The shell's next-word envelope, so the engine applies the composition's
    * next-word handshakes in this same call (one FFI hop per commit, see
    * `Effect`). Every request that can commit, nail or reset carries it; a

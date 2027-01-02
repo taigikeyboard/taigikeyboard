@@ -10,26 +10,34 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * Move the caret inside the pending tail: LEFT / RIGHT step
  * one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
  * Windows and Linux), START / END jump to the tail's first / last position
- * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
- * response carries `UpdatePreedit` (with the new `caret_utf16`) and NO
- * `RefreshCandidates`: candidates, highlight and page stay. A move the caret
- * cannot make — a step past an edge of the pending tail (the caret never
- * enters a nailed segment), a jump to the edge it already sits at — leaves it
- * where it is, with no effects unless a conversion is rebuilt (below). Every mutator
- * then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
- * the character before it, `TelexKey` and `TpsKey` on
- * the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
- * RIGHT while dragging. Other mobile layouts leave the caret at the end.
+ * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). Outside a TPS Hanji conversion, moving
+ * the caret changes the caret-scoped candidate list, so the response carries
+ * `UpdatePreedit` (carrying the new `caret_utf16`; `ComposingResponse.preedit`
+ * carries both `caret_utf16` and `raw_caret`) followed by
+ * `RefreshCandidates`; stepping LEFT from the start of the tail with a
+ * segment nailed re-opens that segment with the caret placed AFTER its
+ * reopened text (`UnnailedCaret::AfterIt`), emitting
+ * `NextWordClearForNewComposing` when the remaining last segment was not
+ * picked or none is left. START never re-opens: it stops at the tail's start.
+ * A move the caret cannot make — a step past an edge of the pending tail
+ * (with nothing nailed), a jump to the edge it already sits at — leaves it
+ * where it is, with no effects unless a conversion is rebuilt (below). Every
+ * mutator then edits at the caret: `Append` inserts there, `DeleteBackward`
+ * acts on the character before it (or un-nails at `caret == 0` outside a TPS
+ * Hanji conversion), `TelexKey` and `TpsKey` on the chunk before it. On
+ * mobile the GoodTaigi candidate key sends LEFT and RIGHT while dragging.
+ * Other mobile layouts leave the caret at the end.
  * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
- * a TPS tail): a step over a converted word moves past the whole word, and a
- * step left from the start of the tail with a segment nailed re-opens that
- * segment — its glyphs go back in front of the tail, the caret before them —
- * answering as `DeleteBackward`'s un-nail does (`UpdatePreedit`,
- * `RefreshCandidates`, after `NextWordClearForNewComposing` when the segment
- * left last was nailed as shown or none is left). START never re-opens: it
- * stops at the tail's start. A tail the request converts and the phase holds no conversion
- * for is walked first, and that new conversion is answered with
- * `UpdatePreedit` even when the caret does not move.
+ * a TPS tail): a step over a converted word moves past the whole word, the
+ * response carries `UpdatePreedit` and NO `RefreshCandidates`, and a step left
+ * from the start of the tail with a segment nailed re-opens that segment — its
+ * glyphs go back in front of the tail, the caret before them
+ * (`UnnailedCaret::BeforeIt`) — answering as `DeleteBackward`'s un-nail does
+ * (`UpdatePreedit`, `RefreshCandidates`, after `NextWordClearForNewComposing`
+ * when the segment left last was nailed as shown or none is left). A tail the
+ * request converts and the phase holds no conversion for is walked first, and
+ * that new conversion is answered with `UpdatePreedit` even when the caret
+ * does not move.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.MoveCaret}
@@ -173,26 +181,34 @@ public  final class MoveCaret extends
    * Move the caret inside the pending tail: LEFT / RIGHT step
    * one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
    * Windows and Linux), START / END jump to the tail's first / last position
-   * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
-   * response carries `UpdatePreedit` (with the new `caret_utf16`) and NO
-   * `RefreshCandidates`: candidates, highlight and page stay. A move the caret
-   * cannot make — a step past an edge of the pending tail (the caret never
-   * enters a nailed segment), a jump to the edge it already sits at — leaves it
-   * where it is, with no effects unless a conversion is rebuilt (below). Every mutator
-   * then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
-   * the character before it, `TelexKey` and `TpsKey` on
-   * the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
-   * RIGHT while dragging. Other mobile layouts leave the caret at the end.
+   * (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). Outside a TPS Hanji conversion, moving
+   * the caret changes the caret-scoped candidate list, so the response carries
+   * `UpdatePreedit` (carrying the new `caret_utf16`; `ComposingResponse.preedit`
+   * carries both `caret_utf16` and `raw_caret`) followed by
+   * `RefreshCandidates`; stepping LEFT from the start of the tail with a
+   * segment nailed re-opens that segment with the caret placed AFTER its
+   * reopened text (`UnnailedCaret::AfterIt`), emitting
+   * `NextWordClearForNewComposing` when the remaining last segment was not
+   * picked or none is left. START never re-opens: it stops at the tail's start.
+   * A move the caret cannot make — a step past an edge of the pending tail
+   * (with nothing nailed), a jump to the edge it already sits at — leaves it
+   * where it is, with no effects unless a conversion is rebuilt (below). Every
+   * mutator then edits at the caret: `Append` inserts there, `DeleteBackward`
+   * acts on the character before it (or un-nails at `caret == 0` outside a TPS
+   * Hanji conversion), `TelexKey` and `TpsKey` on the chunk before it. On
+   * mobile the GoodTaigi candidate key sends LEFT and RIGHT while dragging.
+   * Other mobile layouts leave the caret at the end.
    * Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
-   * a TPS tail): a step over a converted word moves past the whole word, and a
-   * step left from the start of the tail with a segment nailed re-opens that
-   * segment — its glyphs go back in front of the tail, the caret before them —
-   * answering as `DeleteBackward`'s un-nail does (`UpdatePreedit`,
-   * `RefreshCandidates`, after `NextWordClearForNewComposing` when the segment
-   * left last was nailed as shown or none is left). START never re-opens: it
-   * stops at the tail's start. A tail the request converts and the phase holds no conversion
-   * for is walked first, and that new conversion is answered with
-   * `UpdatePreedit` even when the caret does not move.
+   * a TPS tail): a step over a converted word moves past the whole word, the
+   * response carries `UpdatePreedit` and NO `RefreshCandidates`, and a step left
+   * from the start of the tail with a segment nailed re-opens that segment — its
+   * glyphs go back in front of the tail, the caret before them
+   * (`UnnailedCaret::BeforeIt`) — answering as `DeleteBackward`'s un-nail does
+   * (`UpdatePreedit`, `RefreshCandidates`, after `NextWordClearForNewComposing`
+   * when the segment left last was nailed as shown or none is left). A tail the
+   * request converts and the phase holds no conversion for is walked first, and
+   * that new conversion is answered with `UpdatePreedit` even when the caret
+   * does not move.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.MoveCaret}

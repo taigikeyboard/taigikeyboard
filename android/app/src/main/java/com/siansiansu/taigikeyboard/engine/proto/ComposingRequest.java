@@ -42,6 +42,7 @@ public  final class ComposingRequest extends
     DISARM_AUTO_SPACE(48),
     RECORD_EXTERNAL_COMMIT(49),
     TPS_MANUAL_CONVERT(52),
+    EDIT_BOUNDARY_BEFORE_SUFFIX(53),
     METHOD_NOT_SET(0);
     private final int value;
     private MethodCase(int value) {
@@ -78,6 +79,7 @@ public  final class ComposingRequest extends
         case 48: return DISARM_AUTO_SPACE;
         case 49: return RECORD_EXTERNAL_COMMIT;
         case 52: return TPS_MANUAL_CONVERT;
+        case 53: return EDIT_BOUNDARY_BEFORE_SUFFIX;
         case 0: return METHOD_NOT_SET;
         default: return null;
       }
@@ -1254,6 +1256,81 @@ public  final class ComposingRequest extends
    */
   private void clearTpsManualConvert() {
     if (methodCase_ == 52) {
+      methodCase_ = 0;
+      method_ = null;
+    }
+  }
+
+  public static final int EDIT_BOUNDARY_BEFORE_SUFFIX_FIELD_NUMBER = 53;
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   */
+  @java.lang.Override
+  public boolean hasEditBoundaryBeforeSuffix() {
+    return methodCase_ == 53;
+  }
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   */
+  @java.lang.Override
+  public com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix getEditBoundaryBeforeSuffix() {
+    if (methodCase_ == 53) {
+       return (com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix) method_;
+    }
+    return com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix.getDefaultInstance();
+  }
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   */
+  private void setEditBoundaryBeforeSuffix(com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix value) {
+    java.util.Objects.requireNonNull(value);
+    method_ = value;
+    methodCase_ = 53;
+  }
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   */
+  private void mergeEditBoundaryBeforeSuffix(com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix value) {
+    java.util.Objects.requireNonNull(value);
+    if (methodCase_ == 53 &&
+        method_ != com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix.getDefaultInstance()) {
+      method_ = com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix.newBuilder((com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix) method_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      method_ = value;
+    }
+    methodCase_ = 53;
+  }
+  /**
+   * <pre>
+   * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+   * immediately before `suffix` at the end of the pending tail.
+   * </pre>
+   *
+   * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+   */
+  private void clearEditBoundaryBeforeSuffix() {
+    if (methodCase_ == 53) {
       methodCase_ = 0;
       method_ = null;
     }
@@ -2669,6 +2746,84 @@ public  final class ComposingRequest extends
 
     /**
      * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    @java.lang.Override
+    public boolean hasEditBoundaryBeforeSuffix() {
+      return instance.hasEditBoundaryBeforeSuffix();
+    }
+    /**
+     * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    @java.lang.Override
+    public com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix getEditBoundaryBeforeSuffix() {
+      return instance.getEditBoundaryBeforeSuffix();
+    }
+    /**
+     * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    public Builder setEditBoundaryBeforeSuffix(com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix value) {
+      copyOnWrite();
+      instance.setEditBoundaryBeforeSuffix(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    public Builder setEditBoundaryBeforeSuffix(
+        com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix.Builder builderForValue) {
+      copyOnWrite();
+      instance.setEditBoundaryBeforeSuffix(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    public Builder mergeEditBoundaryBeforeSuffix(com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix value) {
+      copyOnWrite();
+      instance.mergeEditBoundaryBeforeSuffix(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+     * immediately before `suffix` at the end of the pending tail.
+     * </pre>
+     *
+     * <code>.taigi.engine.EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;</code>
+     */
+    public Builder clearEditBoundaryBeforeSuffix() {
+      copyOnWrite();
+      instance.clearEditBoundaryBeforeSuffix();
+      return this;
+    }
+
+    /**
+     * <pre>
      * The shell's next-word envelope, so the engine applies the composition's
      * next-word handshakes in this same call (one FFI hop per commit, see
      * `Effect`). Every request that can commit, nail or reset carries it; a
@@ -2881,12 +3036,13 @@ public  final class ComposingRequest extends
             "nextWordContext_",
             "hostCursor_",
             com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert.class,
+            com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix.class,
           };
           java.lang.String info =
-              "\u0000\u0017\u0001\u0001\n4\u0017\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
+              "\u0000\u0018\u0001\u0001\n5\u0018\u0000\u0000\u0000\n<\u0000\u000b<\u0000\f<\u0000" +
               "\u000e<\u0000\u0010<\u0000\u0012<\u0000\u0013<\u0000\u001f<\u0000 <\u0000\"<\u0000" +
               "(<\u0000)<\u0000*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u0000" +
-              "2\u1009\u00003\u1009\u00014<\u0000";
+              "2\u1009\u00003\u1009\u00014<\u00005<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

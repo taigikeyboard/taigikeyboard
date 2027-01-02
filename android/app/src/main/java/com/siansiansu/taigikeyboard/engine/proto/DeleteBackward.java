@@ -9,8 +9,11 @@ package com.siansiansu.taigikeyboard.engine.proto;
  * <pre>
  * Delete one grapheme before the caret. Emptying the composition exits to
  * Idle with the abort trio; nothing is deleted from the document (the
- * char only lived in the marked region). Pending empty with segments
- * nailed → unnails the last one.
+ * char only lived in the marked region). With segments nailed and the caret at
+ * 0 (whether pending is empty, or non-empty outside a TPS Hanji conversion),
+ * unnails the last segment and places the caret after its reopened text
+ * (`UnnailedCaret::AfterIt`). Under a TPS Hanji conversion with non-empty
+ * pending text, `caret == 0` stays a no-op.
  * </pre>
  *
  * Protobuf type {@code taigi.engine.DeleteBackward}
@@ -110,8 +113,11 @@ public  final class DeleteBackward extends
    * <pre>
    * Delete one grapheme before the caret. Emptying the composition exits to
    * Idle with the abort trio; nothing is deleted from the document (the
-   * char only lived in the marked region). Pending empty with segments
-   * nailed → unnails the last one.
+   * char only lived in the marked region). With segments nailed and the caret at
+   * 0 (whether pending is empty, or non-empty outside a TPS Hanji conversion),
+   * unnails the last segment and places the caret after its reopened text
+   * (`UnnailedCaret::AfterIt`). Under a TPS Hanji conversion with non-empty
+   * pending text, `caret == 0` stays a no-op.
    * </pre>
    *
    * Protobuf type {@code taigi.engine.DeleteBackward}
