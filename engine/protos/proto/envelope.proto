@@ -223,6 +223,8 @@ message AppConfig {
   // read and rank with existing learned data. Negative/opt-in so an un-wired
   // sender keeps learning active.
   bool learning_paused = 27;
+  // Mobile candidate lists stop at the editing caret, without discarding the suffix.
+  bool list_to_caret = 28;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).

@@ -80,9 +80,10 @@ pub(crate) fn listing_buffer(engine: &Engine, config: &AppConfig) -> Option<List
         Some(_) => ListShape::Word,
         None => ListShape::Sentence,
     };
+    let end = crate::api::ListingBasis::end_of(&state.phase, config).unwrap_or(tail.len());
     let (listed, list_start) = word_list_start
         .unwrap_or(WordListStart::InTail(0))
-        .listed(nailed, tail);
+        .listed(nailed, &tail[..end]);
     // v3.5.9 D / C-3b — mode upgrade: the buffer's content, not the
     // config, decides TPS. Any Bopomofo char (`phonetics::contains_tps`,
     // the same detection `derived::derived_display` uses) makes the fetch
@@ -559,6 +560,7 @@ pub(crate) mod tests {
             han_lo_auto_space_enabled: false,
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
+            list_to_caret: false,
             learning_paused: false,
         }
     }

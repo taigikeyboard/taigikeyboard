@@ -183,6 +183,7 @@ public enum RustEngineBridge {
         cfg.khinsiannInHanji = isKhinsiannInHanjiEnabled
         cfg.hanLoMixed = isHanLoMixedEnabled
         cfg.autoSpaceEnabled = isAutoSpaceEnabled
+        cfg.listToCaret = true
         cfg.hanLoAutoSpaceEnabled = isHanLoAutoSpaceEnabled
         cfg.hanLoInWordHyphenEnabled = isHanLoInWordHyphenEnabled
         if let dictionarySources {

@@ -246,7 +246,7 @@ fn telex_key(
 /// it to the tail's start / end. The
 /// buffer is untouched, so the answer is the snapshot plus one
 /// `UpdatePreedit` carrying the new caret and nothing else: no
-/// `RefreshCandidates`, so candidates, highlight and page stay. A move the
+/// `RefreshCandidates`, so desktop keeps the list. Mobile refreshes the caret prefix. A move the
 /// caret cannot make (a step past an edge — the caret never enters a nailed
 /// segment — or a jump to the edge it sits at) is a plain snapshot —
 /// except a step left from the start of a tail the request converts, which
@@ -267,7 +267,8 @@ fn move_caret(
         let reopens = direction == Some(CaretDirection::Left)
             && *caret == 0
             && !nailed.is_empty()
-            && crate::conversion::is_requested_for_composition(nailed, raw, config);
+            && (config.list_to_caret
+                || crate::conversion::is_requested_for_composition(nailed, raw, config));
         if reopens {
             let (nailed, tail) = (nailed.clone(), raw.clone());
             return unnail_last(
@@ -332,6 +333,9 @@ fn move_caret(
     if has_moved || is_newly_converted {
         if let Some(preedit) = &resp.preedit {
             resp.effect.push(update_preedit(preedit));
+        }
+        if has_moved && config.list_to_caret {
+            resp.effect.push(refresh_candidates());
         }
     }
     resp
@@ -1109,10 +1113,15 @@ fn nail_segment(
         consumed_bytes,
         syllable_count,
     } = pick;
-    let Phase::Continuous { raw, nailed, .. } = &state.phase else {
+    let Phase::Continuous {
+        raw, nailed, caret, ..
+    } = &state.phase
+    else {
         return (noop(state, config).into(), CommitOutcome::Ignored);
     };
-    if !is_pick_of(raw, 0, consumed_bytes, &display_text) {
+    if (config.list_to_caret && consumed_bytes > *caret)
+        || !is_pick_of(raw, 0, consumed_bytes, &display_text)
+    {
         return (noop(state, config).into(), CommitOutcome::Ignored);
     }
     let mut new_nailed = nailed.clone();
@@ -1159,7 +1168,11 @@ fn nail_segment(
     // re-render the combined marked region (nailed prefix + new pending).
     // Accepting a candidate is a flush of what was typed, so the caret goes
     // to the end of the tail that is left.
-    let caret = new_pending.len();
+    let caret = if config.list_to_caret && *caret < raw.len() {
+        caret.saturating_sub(consumed_bytes)
+    } else {
+        new_pending.len()
+    };
     set_continuous(state, new_pending, caret, new_nailed, config, frequency);
     let response = nailed_response(state, config, refresh_candidates());
     (response.into(), CommitOutcome::Nailed)
@@ -1353,7 +1366,7 @@ fn nail_pick_keeping_composition(
     );
     new_nailed.push(segment);
     let rest = raw[consumed_bytes..].to_string();
-    let caret = rest.len();
+    let caret = if config.list_to_caret { 0 } else { rest.len() };
     set_continuous_walked_afresh(state, rest, caret, new_nailed, config, frequency);
     let response = nailed_response(state, config, clear_candidates());
     (response.into(), CommitOutcome::Nailed)
@@ -1477,6 +1490,14 @@ fn commit_continuous(
         abbreviation,
     };
     let word_list_start = ListingBasis::start_of(&state.phase, config);
+    if config.list_to_caret
+        && word_list_start == Some(WordListStart::LastNailed)
+        && matches!(&state.phase, Phase::Continuous { nailed, .. } if nailed.last().is_none_or(|last| pick.consumed_bytes > last.raw_text.len()))
+    {
+        let mut response = noop(state, config);
+        response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
+        return (response.into(), false);
+    }
     let (mut applied, outcome) = match word_list_start {
         Some(WordListStart::InTail(start)) => nail_pick_keeping_composition(
             state,

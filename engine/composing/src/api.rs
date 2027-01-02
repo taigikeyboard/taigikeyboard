@@ -115,6 +115,7 @@ pub struct ListingBasis {
     raw: String,
     nailed: Vec<NailedSegment>,
     word_list_start: Option<WordListStart>,
+    list_end: Option<usize>,
 }
 
 impl ListingBasis {
@@ -126,6 +127,7 @@ impl ListingBasis {
             raw: raw.to_owned(),
             nailed: nailed.to_vec(),
             word_list_start: Self::start_of(phase, config),
+            list_end: Self::end_of(phase, config),
         })
     }
 
@@ -134,6 +136,23 @@ impl ListingBasis {
     pub(crate) fn matches(&self, phase: &Phase, config: &AppConfig) -> bool {
         Self::tail(phase).is_some_and(|(raw, nailed)| self.raw == raw && self.nailed == nailed)
             && self.word_list_start == Self::start_of(phase, config)
+            && self.list_end == Self::end_of(phase, config)
+    }
+
+    // Preserve the desktop whole-buffer contract and the converted word anchor.
+    pub(crate) fn end_of(phase: &Phase, config: &AppConfig) -> Option<usize> {
+        match phase {
+            Phase::Continuous { caret, .. }
+                if config.list_to_caret
+                    && !matches!(
+                        Self::start_of(phase, config),
+                        Some(WordListStart::InTail(_))
+                    ) =>
+            {
+                Some(*caret)
+            }
+            _ => None,
+        }
     }
 
     /// Where a list of `phase` starts under `config`
@@ -147,6 +166,9 @@ impl ListingBasis {
                 nailed,
                 conversion,
             } => {
+                if config.list_to_caret && *caret == 0 && !nailed.is_empty() {
+                    return Some(WordListStart::LastNailed);
+                }
                 crate::conversion::word_list_start(nailed, raw, *caret, conversion.as_ref(), config)
             }
             Phase::Idle => None,
@@ -636,7 +658,8 @@ impl Engine {
         let start = self
             .word_list_start(config)
             .unwrap_or(WordListStart::InTail(0));
-        let (listed_raw, list_start) = start.listed(nailed, raw);
+        let end = ListingBasis::end_of(&self.state.phase, config).unwrap_or(raw.len());
+        let (listed_raw, list_start) = start.listed(nailed, &raw[..end]);
         // The segments nailed before the listed text: the last nailed
         // segment's list reads that segment itself.
         let nailed_before = match start {

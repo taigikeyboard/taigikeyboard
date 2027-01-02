@@ -321,4 +321,14 @@ public interface AppConfigOrBuilder extends
    * @return The learningPaused.
    */
   boolean getLearningPaused();
+
+  /**
+   * <pre>
+   * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+   * </pre>
+   *
+   * <code>bool list_to_caret = 28;</code>
+   * @return The listToCaret.
+   */
+  boolean getListToCaret();
 }

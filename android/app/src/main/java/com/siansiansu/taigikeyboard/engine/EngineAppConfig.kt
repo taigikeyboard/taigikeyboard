@@ -71,6 +71,7 @@ internal fun appConfig(
         .setKhinsiannInHanji(isKhinsiannInHanjiEnabled)
         .setHanLoMixed(isHanLoMixedEnabled)
         .setAutoSpaceEnabled(isAutoSpaceEnabled)
+        .setListToCaret(true)
         .setHanLoAutoSpaceEnabled(isHanLoAutoSpaceEnabled)
         .setHanLoInWordHyphenEnabled(isHanLoInWordHyphenEnabled)
         .apply { if (dictionarySources != null) setDictionarySources(dictionarySources) }

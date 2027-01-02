@@ -559,3 +559,78 @@ fn backspace_across_mixed_boundary_restores_the_raw_pick() {
     assert_eq!(preedit(&resp).caret_utf16, 8);
     assert_eq!(caret_of(&engine), 8);
 }
+
+#[test]
+fn mobile_lists_only_the_left_reading_and_preserves_the_right_tail() {
+    for (left, right) in [
+        ("gua", "behlalikong"),
+        ("goa2", "-beh"),
+        ("ㄍㄨㄚ", "ㄅㆤㆷ"),
+        ("gua(n)", "(j)kong"),
+    ] {
+        let mut config = config_tl();
+        config.list_to_caret = true;
+        let mut engine = start(&format!("{left}{right}"));
+        for _ in right.chars() {
+            let resp = engine.apply(
+                Intent::MoveCaret {
+                    direction: Some(CaretDirection::Left),
+                },
+                &config,
+            );
+            assert_eq!(kinds(&resp), ["UpdatePreedit", "RefreshCandidates"]);
+        }
+        assert_eq!(engine.pending_snapshot(&config).listed_raw, left);
+        let pick = |consumed_bytes| Intent::CommitContinuous {
+            canonical_text: "我".into(),
+            association_tl: "guá".into(),
+            hanji: Some("我".into()),
+            consumed_bytes,
+            syllable_count: 1,
+            script: Some(CommitScript::Hanji),
+            roman: "guá".into(),
+        };
+        engine.apply(pick(left.len() + right.len()), &config);
+        assert_eq!(engine.pending_snapshot(&config).listed_raw, left);
+        engine.apply(pick(left.len()), &config);
+        let Phase::Continuous {
+            raw, caret, nailed, ..
+        } = engine.snapshot_state().phase
+        else {
+            panic!("lost suffix")
+        };
+        assert_eq!((raw.as_str(), caret), (right, 0));
+        assert_eq!(nailed.len(), 1);
+    }
+}
+
+#[test]
+fn mobile_can_repick_a_marked_word_without_touching_the_host() {
+    let mut config = config_tl();
+    config.list_to_caret = true;
+    let mut engine = start("guabehkahlikong");
+    let pick = |word: &str, tl: &str| Intent::CommitContinuous {
+        canonical_text: word.into(),
+        association_tl: tl.into(),
+        hanji: Some(word.into()),
+        consumed_bytes: tl.len(),
+        syllable_count: 1,
+        script: Some(CommitScript::Hanji),
+        roman: tl.into(),
+    };
+    engine.apply(pick("我", "gua"), &config);
+    engine.apply(pick("欲", "beh"), &config);
+    engine.apply(
+        Intent::MoveCaret {
+            direction: Some(CaretDirection::Start),
+        },
+        &config,
+    );
+    assert_eq!(engine.pending_snapshot(&config).listed_raw, "beh");
+    let resp = engine.apply(pick("買", "beh"), &config);
+    assert!(preedit(&resp).display_text.starts_with("我買"));
+    let Phase::Continuous { raw, caret, .. } = engine.snapshot_state().phase else {
+        panic!()
+    };
+    assert_eq!((raw.as_str(), caret), ("kahlikong", 0));
+}

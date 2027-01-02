@@ -1179,6 +1179,44 @@ public  final class AppConfig extends
     learningPaused_ = false;
   }
 
+  public static final int LIST_TO_CARET_FIELD_NUMBER = 28;
+  private boolean listToCaret_;
+  /**
+   * <pre>
+   * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+   * </pre>
+   *
+   * <code>bool list_to_caret = 28;</code>
+   * @return The listToCaret.
+   */
+  @java.lang.Override
+  public boolean getListToCaret() {
+    return listToCaret_;
+  }
+  /**
+   * <pre>
+   * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+   * </pre>
+   *
+   * <code>bool list_to_caret = 28;</code>
+   * @param value The listToCaret to set.
+   */
+  private void setListToCaret(boolean value) {
+
+    listToCaret_ = value;
+  }
+  /**
+   * <pre>
+   * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+   * </pre>
+   *
+   * <code>bool list_to_caret = 28;</code>
+   */
+  private void clearListToCaret() {
+
+    listToCaret_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.AppConfig parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2503,6 +2541,46 @@ public  final class AppConfig extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+     * </pre>
+     *
+     * <code>bool list_to_caret = 28;</code>
+     * @return The listToCaret.
+     */
+    @java.lang.Override
+    public boolean getListToCaret() {
+      return instance.getListToCaret();
+    }
+    /**
+     * <pre>
+     * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+     * </pre>
+     *
+     * <code>bool list_to_caret = 28;</code>
+     * @param value The listToCaret to set.
+     * @return This builder for chaining.
+     */
+    public Builder setListToCaret(boolean value) {
+      copyOnWrite();
+      instance.setListToCaret(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mobile candidate lists stop at the editing caret, without discarding the suffix.
+     * </pre>
+     *
+     * <code>bool list_to_caret = 28;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearListToCaret() {
+      copyOnWrite();
+      instance.clearListToCaret();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.AppConfig)
   }
   @java.lang.Override
@@ -2543,12 +2621,14 @@ public  final class AppConfig extends
             "hanLoInWordHyphenEnabled_",
             "nasalMarkerCaseMode_",
             "learningPaused_",
+            "listToCaret_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0002\u001b\u0017\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
+              "\u0000\u0018\u0000\u0001\u0002\u001c\u0018\u0000\u0000\u0000\u0002\u0208\u0003\u0007" +
               "\u0004\u0007\u0005\u0007\b\u0007\t\f\u000b\u0007\f\u0007\r\u1009\u0000\u000e\f\u000f" +
               "\u1009\u0001\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0007\u0015\u0007" +
-              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007";
+              "\u0016\u1009\u0002\u0017\u0007\u0018\u0007\u0019\u0007\u001a\f\u001b\u0007\u001c" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
