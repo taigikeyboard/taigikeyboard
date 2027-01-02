@@ -8,7 +8,9 @@ The independently authored text palette in `symbols.txt` is separate from
 the shared Emoji catalog. Each row contains a word, an untoned TL input
 (or TL/POJ if distinct), then whitespace-separated candidates. Keep pairs
 and Unicode variation selectors inside the same token. A pair is inserted as
-one literal candidate. It does not invoke keyboard-specific editing commands.
+one literal candidate. The mobile keyboards place the caret inside a recognized pair after a final pick.
+An immediate Backspace removes both marks only if the host still reports an
+empty pair with no selection. Repeated dashes and ellipses remain literal.
 
 Generation validates the typed keys against existing app readings, with
 no new dictionary entries. Exact word matches work with existing alternate

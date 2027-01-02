@@ -422,10 +422,23 @@ final class HostTextWriter {
     func insert(_ text: String) {
         flushDeferredWrite()
         if let held = pendingCommit {
+            heldCommitEndsInPair = false
             pendingCommit = held + text
         } else {
             proxy().insertText(text)
         }
+    }
+
+    // A successful candidate pick already wrote the pair into the held commit.
+    // Reuse the grid's deferred caret move without inserting it a second time.
+    private static let candidatePairs: Set<String> = [
+        "（）", "()", "「」", "『』", "《》", "〈〉", "【】", "[]", "［］", "｛｝", "{}", "〔〕", "〖〗", "⟦⟧", "〘〙", "〚〛", "“”", "‘’", "\"\"", "''", "«»", "‹›", "„“", "︽︾", "︿﹀",
+    ]
+
+    func centerCandidatePair(_ marks: String) -> Bool {
+        guard Self.candidatePairs.contains(marks), pendingCommit?.hasSuffix(marks) == true else { return false }
+        heldCommitEndsInPair = true
+        return true
     }
 
     /// Inserts a pair of marks and puts the caret between them. After a held commit the caret moves on the

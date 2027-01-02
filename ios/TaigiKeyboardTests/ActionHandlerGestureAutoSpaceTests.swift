@@ -95,6 +95,40 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
         handler.handle(.end, on: action)
     }
 
+    private func selectPairCandidate(_ marks: String) {
+        for ch in "kuatho" {
+            tap(.character(String(ch)))
+        }
+        handler.handle(AutocompleteSuggestion(text: marks, additionalInfo: [
+            "isContinuous": "true", "displayText": marks, "roman": "", "canonicalTl": "",
+            "hanji": marks, "consumedBytes": "6", "syllableCount": "0",
+            CandidateCellScript.infoKey: CandidateCellScript.hanji,
+        ]))
+        handler.hostText.flushDeferredWrite()
+    }
+
+    func testEmptyCandidatePairBackspaceRestoresSurroundingText() {
+        for marks in ["（）", "()", "「」", "“”", "【】"] {
+            proxy.reset()
+            proxy.insertText("台文")
+            proxy.adjustTextPosition(byCharacterOffset: -1)
+            selectPairCandidate(marks)
+            XCTAssertEqual(proxy.documentContextBeforeInput, "台" + String(marks.prefix(1)))
+            XCTAssertEqual(proxy.documentContextAfterInput, String(marks.suffix(1)) + "文")
+            tap(.backspace)
+            XCTAssertEqual(proxy.fullDocument, "台文")
+        }
+    }
+
+    func testTypingCancelsCandidatePairUndo() {
+        selectPairCandidate("（）")
+        tap(.character("a"))
+        tap(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "（）")
+        tap(.backspace)
+        XCTAssertEqual(proxy.fullDocument, "）")
+    }
+
     func testGridPairedMarksRestoreSurroundingText() throws {
         for marks in ["（）", "「」", "〈〉", "《》", "()", "’’", "””", "\"\""] {
             proxy.reset()

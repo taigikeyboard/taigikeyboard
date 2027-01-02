@@ -115,10 +115,13 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     private var plainSpaceWasOwnNbsp: Boolean = false
     private var plainSpaceWasOwnNbspAtEventStart: Boolean = false
 
+    internal var candidatePair: com.siansiansu.taigikeyboard.ime.text.composing.CandidatePair? = null
+
     private var appliedInputMode: String? = null
 
     /** Consumes the auto-space arm and the plain-space mark for one user event — a key, or a candidate tap. */
     internal fun beginInputEvent() {
+        candidatePair = null
         autoSpaceTracker.beginInputEvent()
         plainSpaceUptimeAtEventStart = plainSpaceUptimeMs
         plainSpaceUptimeMs = null
@@ -516,6 +519,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
         info: EditorInfo?,
         restarting: Boolean,
     ) {
+        candidatePair = null
         currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR)
 
         // A theme picked in settings while the IME was alive: switch between the forced-light
@@ -529,6 +533,7 @@ class TaigiKeyboard : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        candidatePair = null
         currentInputConnection?.requestCursorUpdates(0)
 
         super.onFinishInputView(finishingInput)

@@ -96,6 +96,9 @@ class ComposingManager(
     var lastCommitSwallowedSpace: Boolean = false
         private set
 
+    internal var centeredPair: String? = null
+        private set
+
     /** UTF-16 caret offset inside the active preedit (`displayText`). */
     @Volatile
     var composingCaretUtf16: Int = 0
@@ -497,6 +500,9 @@ class ComposingManager(
                 ic,
                 swallowPrecedingAutoSpace = finalized?.swallowsPrecedingAutoSpace == true,
                 prependLeadingSpace = finalized?.prependsLeadingSpace == true,
+                candidatePair = pick.hanji?.takeIf {
+                    finalized != null && !finalized.appendsTrailingSpace && pick.roman.isEmpty() && CandidatePair.accepts(it)
+                },
             )
         } finally {
             selfCommitInProgress = false
@@ -647,7 +653,9 @@ class ComposingManager(
         ic: InputConnection,
         swallowPrecedingAutoSpace: Boolean = false,
         prependLeadingSpace: Boolean = false,
+        candidatePair: String? = null,
     ) {
+        centeredPair = null
         // Snapshot preedit text and caret BEFORE mutating mirror state: DefaultComposingDelegate
         // needs the active preedit prefix to verify `" $markedPrefix"` before clearing it.
         val previousDisplayText = _displayText.value
@@ -673,11 +681,15 @@ class ComposingManager(
                     val textToCommit = if (prependLeadingSpace) " ${effect.text}" else effect.text
                     lastCommitWrittenLength = textToCommit.length
                     lastCommitSwallowedSpace = swallowPrecedingAutoSpace
+                    val pair = candidatePair?.takeIf { textToCommit.endsWith(it) }
+                    val body = if (pair == null) textToCommit else textToCommit.dropLast(1)
                     if (swallowPrecedingAutoSpace) {
-                        delegate.commitSwallowingPrecedingSpace(textToCommit, previousDisplayText, ic, previousCaretUtf16)
+                        delegate.commitSwallowingPrecedingSpace(body, previousDisplayText, ic, previousCaretUtf16)
                     } else {
-                        delegate.execute(ComposingTransition.Effect.CommitTextReplacingPreedit(textToCommit), ic)
+                        delegate.execute(ComposingTransition.Effect.CommitTextReplacingPreedit(body), ic)
                     }
+                    // Inside CandidateClickHandler's batch, leave the cursor before the closer.
+                    if (pair != null && ic.commitText(pair.takeLast(1), 0)) centeredPair = pair
                 }
 
                 is ComposingTransition.Effect.UpdatePreedit -> {

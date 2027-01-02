@@ -16,6 +16,7 @@ import com.siansiansu.taigikeyboard.ime.core.logging.TraceContext
 import com.siansiansu.taigikeyboard.ime.core.logging.TraceId
 import com.siansiansu.taigikeyboard.ime.core.logging.debug
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
+import com.siansiansu.taigikeyboard.ime.text.composing.CandidatePair
 import com.siansiansu.taigikeyboard.ime.text.composing.CaretArmMatch
 import com.siansiansu.taigikeyboard.ime.text.composing.charAfterSuppressesTrailingSpace
 import com.siansiansu.taigikeyboard.ime.text.composing.firstCluster
@@ -322,6 +323,12 @@ class CandidateClickHandler(
         when (outcome) {
             ContinuousCommitOutcome.Nailed -> onRequestCandidateRefresh()
             is ContinuousCommitOutcome.Finalized -> {
+                composingManager.centeredPair?.let {
+                    taigikeyboard.candidatePair = CandidatePair.capture(ic, it)
+                    composingManager.disarmAutoSpace()
+                    taigikeyboard.applyEngineArm(AutoSpaceArmKind.AUTO_SPACE_ARM_NONE)
+                    return
+                }
                 val writtenLen = composingManager.lastCommitWrittenLength + if (outcome.appendsTrailingSpace) 1 else 0
                 val expectedCaret = preAnchor?.let { (it.offset - (if (composingManager.lastCommitSwallowedSpace) 1 else 0) + writtenLen).coerceAtLeast(0) }
                 val sentinelIndex = if (composingManager.lastCommitSwallowedSpace) null else preAnchor?.sentinelIndex

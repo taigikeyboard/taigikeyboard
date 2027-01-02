@@ -41,6 +41,10 @@ public class ActionHandler: StandardKeyboardActionHandler {
     /// Tracks engine `idle_arm == BareHanji` for `defer` disarming.
     var engineBareHanjiArmed = false
 
+    // Only the immediately following input event may undo a candidate pair.
+    var candidatePair: GridPair?
+    private(set) var previousCandidatePair: GridPair?
+
     /// Tracks an auto-space written by an English-mode suggestion pick or
     /// punctuation swap (D13); `engine/composing` has no `RecordExternalCommit`
     /// arming `RomanSpace`.
@@ -95,8 +99,11 @@ public class ActionHandler: StandardKeyboardActionHandler {
         plainSpaceUptime = nil
         plainSpaceWasOwnNbspAtEventStart = plainSpaceWasOwnNbsp
         plainSpaceWasOwnNbsp = false
+        previousCandidatePair = candidatePair
+        candidatePair = nil
         hostText.beginEvent()
         defer {
+            previousCandidatePair = nil
             if !composingManager.isComposing {
                 compositionCaretMatchesArm = false
                 if wasComposingAtEventStart, !didUpdateEngineAutoSpaceInEvent {
@@ -267,6 +274,8 @@ public class ActionHandler: StandardKeyboardActionHandler {
         compositionCaretMatchesArm = false
         plainSpaceUptime = nil
         plainSpaceWasOwnNbsp = false
+        candidatePair = nil
+        previousCandidatePair = nil
         hostText.cancelDeferredWrite()
         composingManager.disarmAutoSpace()
     }

@@ -30,6 +30,19 @@ extension ActionHandler {
             let outcome = composingManager.commitContinuous(pick, hostCursor: hostCursor)
             if case let .finalized(_, _, _, appendsTrailingSpace, nextArm) = outcome {
                 requestSwallowPrecedingSpaceIfNeeded(for: outcome)
+                if !appendsTrailingSpace, pick.roman.isEmpty, let marks = pick.hanji,
+                   hostText.centerCandidatePair(marks)
+                {
+                    candidatePair = GridPair(
+                        document: controllerContext.textDocumentProxy.documentIdentifier,
+                        generation: composingManager.currentGeneration,
+                        marks: marks,
+                    )
+                    composingManager.disarmAutoSpace()
+                    applyEngineArm(.autoSpaceArmNone, fromMarkedCommit: true)
+                    nextWordController.clearDisplay()
+                    return
+                }
                 if appendsTrailingSpace {
                     hostText.insert(" ")
                 }

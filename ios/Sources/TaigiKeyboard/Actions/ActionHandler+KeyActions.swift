@@ -458,6 +458,9 @@ extension ActionHandler {
     // MARK: - Backspace
 
     func handleBackspaceAction() -> Bool {
+        if let pair = previousCandidatePair, deleteGridPair(pair) {
+            return true
+        }
         let caseBefore = String(describing: keyboardContext.keyboardCase)
         logger.debug("[AUTOCAP][BACKSPACE] BEFORE delete: \(caseBefore)")
 

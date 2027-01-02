@@ -101,6 +101,7 @@ internal class TextInputKeyHandler(
         // Every key gets exactly one chance at the punctuation swap: the arm
         // is consumed here, before any dispatch or early return, and only the
         // auto-space paths put it back — and the keys that write nothing.
+        val pair = taigikeyboard.candidatePair
         taigikeyboard.beginInputEvent()
         if (keepsAutoSpaceArm(keyData.code, keyData.label)) taigikeyboard.retainAutoSpaceArm()
         val wasComposingAtEventStart = composingManager?.isComposing() == true
@@ -109,6 +110,10 @@ internal class TextInputKeyHandler(
         try {
             when (keyData.code) {
                 KeyCode.DELETE -> {
+                    if (ic != null && !wasComposingAtEventStart && pair?.deleteIfUnchanged(ic) == true) {
+                        smartbarManager.clearCandidates()
+                        return
+                    }
                     handleDelete()
                 }
 

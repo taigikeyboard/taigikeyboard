@@ -19,6 +19,33 @@ final class HostTextWriterTests: XCTestCase {
         writer = HostTextWriter(proxy: { proxy }, now: { [unowned self] in clock })
     }
 
+    func testCandidatePairMovesOnlyAfterMarkedReplacement() {
+        writer.update("kuatho")
+        writer.beginEvent()
+        writer.commit("頭前（）")
+        XCTAssertFalse(writer.centerCandidatePair("「」"))
+        XCTAssertTrue(writer.centerCandidatePair("（）"))
+        writer.endEvent()
+        XCTAssertTrue(proxy.moves.isEmpty)
+        writer.flushDeferredWrite()
+        XCTAssertEqual(proxy.moves, [-1])
+        XCTAssertEqual(proxy.calls.last, .unmark)
+        XCTAssertFalse(writer.centerCandidatePair("（）"))
+    }
+
+    func testCandidatePairDoesNotMoveAfterAnotherInsertOrRepeatedMarks() {
+        for text in ["「」", "--", "……", "↗︎"] {
+            writer.update("mark")
+            writer.beginEvent()
+            writer.commit(text)
+            XCTAssertEqual(writer.centerCandidatePair(text), text == "「」")
+            writer.insert("。")
+            writer.endEvent()
+            writer.flushDeferredWrite()
+            XCTAssertTrue(proxy.moves.isEmpty)
+        }
+    }
+
     // MARK: - Outside an event
 
     func testHostTextWriter_commitWithoutMarkedText_insertsAtCaret() {
@@ -673,7 +700,10 @@ final class RecordingTextDocumentProxy: NSObject, UITextDocumentProxy {
         false
     }
 
-    func adjustTextPosition(byCharacterOffset _: Int) {}
+    var moves: [Int] = []
+    func adjustTextPosition(byCharacterOffset offset: Int) {
+        moves.append(offset)
+    }
 
     func setMarkedText(_ markedText: String, selectedRange: NSRange) {
         calls.append(.setMarked(markedText, selectedRange))

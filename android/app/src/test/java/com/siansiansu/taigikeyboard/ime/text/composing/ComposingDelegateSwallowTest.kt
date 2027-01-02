@@ -15,6 +15,44 @@ import java.lang.reflect.Proxy
  * (Jetpack Compose `RecordingInputConnection`-style) hosts.
  */
 class ComposingDelegateSwallowTest {
+    @Test
+    fun candidatePair_centersAndDeletesOnlyTheEmptyPair() {
+        for (mode in BatchMode.entries) {
+            for (pair in listOf("（）", "「」", "[]", "“”", "()")) {
+                val fake = FakeEditableIc("甲kuatho乙", 1, 7, 7, batchMode = mode)
+                val ic = fake.ic
+                val manager = composingManagerForTest()
+                assertTrue(CandidatePair.accepts(pair))
+                ic.beginBatchEdit()
+                manager.applyTransition(
+                    ComposingTransition("", "", listOf(Effect.CommitTextReplacingPreedit("前$pair")), false),
+                    ic,
+                    candidatePair = pair,
+                )
+                ic.endBatchEdit()
+                assertEquals("甲前${pair}乙", fake.documentText)
+                val undo = requireNotNull(CandidatePair.capture(ic, requireNotNull(manager.centeredPair)))
+                assertTrue(undo.deleteIfUnchanged(ic))
+                assertEquals("甲前乙", fake.documentText)
+                assertFalse(undo.deleteIfUnchanged(ic))
+            }
+        }
+    }
+
+    @Test
+    fun candidatePair_leavesTypedTextAndUnrelatedHostsAlone() {
+        assertEquals(null, CandidatePair.capture(FakeEditableIc("（）", -1, -1, 1, 2).ic, "（）"))
+        val fake = FakeEditableIc("（）", -1, -1, 1, 1)
+        val undo = requireNotNull(CandidatePair.capture(fake.ic, "（）"))
+        assertFalse(undo.deleteIfUnchanged(FakeEditableIc("（）", -1, -1, 1, 1).ic))
+        fake.ic.commitText("字", 1)
+        assertFalse(undo.deleteIfUnchanged(fake.ic))
+        assertEquals("（字）", fake.documentText)
+        assertFalse(CandidatePair.accepts("--"))
+        assertFalse(CandidatePair.accepts("……"))
+        assertFalse(CandidatePair.accepts("↗︎"))
+    }
+
     private enum class BatchMode {
         IMMEDIATE,
         DEFERRED_UNTIL_END_BATCH,
@@ -89,6 +127,10 @@ class ComposingDelegateSwallowTest {
                             buffer.substring(minOf(selStart, selEnd), maxOf(selStart, selEnd))
                         }
                     }
+                    "getTextAfterCursor" -> {
+                        val cursor = maxOf(selStart, selEnd)
+                        buffer.substring(cursor, minOf(buffer.length, cursor + (args!![0] as Int)))
+                    }
                     "getTextBeforeCursor" -> {
                         val n = args!![0] as Int
                         val cursor = minOf(selStart, selEnd)
@@ -149,7 +191,7 @@ class ComposingDelegateSwallowTest {
                                 val lo = minOf(selStart, selEnd)
                                 val hi = maxOf(selStart, selEnd)
                                 buffer.replace(lo, hi, text)
-                                selStart = lo + text.length
+                                selStart = if (args[1] == 0) lo else lo + text.length
                                 selEnd = selStart
                             }
                         }
