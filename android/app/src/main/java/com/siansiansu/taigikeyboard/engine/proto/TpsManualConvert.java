@@ -63,6 +63,53 @@ public  final class TpsManualConvert extends
     includeInnVariant_ = false;
   }
 
+  public static final int SWAP_RULES_MASK_FIELD_NUMBER = 2;
+  private int swapRulesMask_;
+  /**
+   * <pre>
+   * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+   * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+   * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+   * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+   * </pre>
+   *
+   * <code>uint32 swap_rules_mask = 2;</code>
+   * @return The swapRulesMask.
+   */
+  @java.lang.Override
+  public int getSwapRulesMask() {
+    return swapRulesMask_;
+  }
+  /**
+   * <pre>
+   * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+   * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+   * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+   * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+   * </pre>
+   *
+   * <code>uint32 swap_rules_mask = 2;</code>
+   * @param value The swapRulesMask to set.
+   */
+  private void setSwapRulesMask(int value) {
+
+    swapRulesMask_ = value;
+  }
+  /**
+   * <pre>
+   * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+   * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+   * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+   * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+   * </pre>
+   *
+   * <code>uint32 swap_rules_mask = 2;</code>
+   */
+  private void clearSwapRulesMask() {
+
+    swapRulesMask_ = 0;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.TpsManualConvert parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -209,6 +256,55 @@ public  final class TpsManualConvert extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+     * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+     * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+     * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+     * </pre>
+     *
+     * <code>uint32 swap_rules_mask = 2;</code>
+     * @return The swapRulesMask.
+     */
+    @java.lang.Override
+    public int getSwapRulesMask() {
+      return instance.getSwapRulesMask();
+    }
+    /**
+     * <pre>
+     * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+     * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+     * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+     * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+     * </pre>
+     *
+     * <code>uint32 swap_rules_mask = 2;</code>
+     * @param value The swapRulesMask to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSwapRulesMask(int value) {
+      copyOnWrite();
+      instance.setSwapRulesMask(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Bitmask of active standalone-key swap rules (`TpsManualConvertSwapRules`):
+     * bit 0: `z` (`ㆷ→ㆠ`), bit 1: `g` (`ㆵ→ㆣ`), bit 2: `b` (`ㆻ→ㆡ`),
+     * bit 3: `t` (`ㆴ→ㆢ`), bit 4: `p` (`ㄣㆬ→ㆰ`), bit 5: `'` (`、→ㆱ`),
+     * bit 6: `ㄎㄫ→ㄎ` / `ㆭㄥ→ㄫㆭㄥ` (`ㄫ→ㆭ→ㄥ→ㄫ`).
+     * </pre>
+     *
+     * <code>uint32 swap_rules_mask = 2;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSwapRulesMask() {
+      copyOnWrite();
+      instance.clearSwapRulesMask();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.TpsManualConvert)
   }
   @java.lang.Override
@@ -226,9 +322,11 @@ public  final class TpsManualConvert extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "includeInnVariant_",
+            "swapRulesMask_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0007";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0007\u0002\u000b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

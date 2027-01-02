@@ -95,6 +95,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         },
         Method::TpsManualConvert(m) => Intent::TpsManualConvert {
             include_inn_variant: m.include_inn_variant,
+            swap_rules_mask: m.swap_rules_mask,
         },
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
