@@ -112,6 +112,7 @@ extension ActionHandler {
             hanji: info["hanji"],
             consumedBytes: consumedBytes,
             syllableCount: syllableCount,
+            listingToken: info["listingToken"].flatMap(UInt64.init),
         )
     }
 

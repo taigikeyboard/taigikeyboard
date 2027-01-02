@@ -49,6 +49,7 @@ struct GoodTaigiSwitches: DynamicProperty {
     func request(
         key: Int = -1,
         raw: String = "",
+        composing: Bool = false,
         mode: InputMode,
         isFullWidth: Bool,
         left: Bool = false,
@@ -58,6 +59,7 @@ struct GoodTaigiSwitches: DynamicProperty {
         var s = Taigi_Engine_GoodTaigiStroke()
         s.key = Int32(key)
         s.raw = raw
+        s.composing = composing || !raw.isEmpty
         s.mode = mode.rawValue
         s.hanji = isFullWidth
         s.left = left

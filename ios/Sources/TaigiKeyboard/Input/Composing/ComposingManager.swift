@@ -34,6 +34,11 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     public private(set) var isComposing: Bool = false
     public private(set) var composingText: String = ""
     public private(set) var rawInput: String = ""
+    public private(set) var rawCaretBytes: Int = 0
+
+    public var isCaretAtEnd: Bool {
+        rawCaretBytes == rawInput.utf8.count
+    }
 
     // MARK: - Lifecycle Generation
 
@@ -83,6 +88,7 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// when a NEW input context is detected. Subsequent bridge calls carry
     /// the bumped generation; engine drops stale state silently.
     public func bumpGeneration() {
+        rawCaretBytes = 0
         currentGeneration &+= 1
     }
 
@@ -274,25 +280,60 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
     /// Steps the caret inside `rawInput`; false when it could not move.
     @discardableResult
     func moveCaret(_ direction: Taigi_Engine_CaretDirection) -> Bool {
+        moveCaret(direction, steps: 1)
+    }
+
+    /// Steps the caret `count` times inside `rawInput`, applying every step's
+    /// preedit and NextWord effects in engine order while coalescing
+    /// `.refreshCandidates` to at most one dispatch at the end.
+    @discardableResult
+    func moveCaret(_ direction: Taigi_Engine_CaretDirection, steps count: Int) -> Bool {
+        guard isComposing, count > 0 else { return false }
+        var moved = false
+        var needsRefresh = false
+        for _ in 0 ..< count {
+            let transition = RustEngineBridge.composingMoveCaret(
+                direction,
+                settings: settingsProvider.current,
+                generation: currentGeneration,
+                nextWordContext: nextWordContext?(),
+            )
+            if !transition.effects.isEmpty {
+                moved = true
+            }
+            if transition.effects.contains(.refreshCandidates) {
+                needsRefresh = true
+            }
+            let coalesced = RustEngineBridge.ComposingTransition(
+                rawInput: transition.rawInput,
+                displayText: transition.displayText,
+                effects: transition.effects.filter { $0 != .refreshCandidates },
+                isComposing: transition.isComposing,
+                caretUtf16: transition.caretUtf16,
+                rawCaretBytes: transition.rawCaretBytes,
+            )
+            apply(coalesced)
+        }
+        if needsRefresh {
+            delegate?.execute(.refreshCandidates)
+        }
+        return moved
+    }
+
+    /// Atomically inserts or removes a single `-` immediately before `suffix`
+    /// at the end of `rawInput`, placing the caret at the end.
+    @discardableResult
+    func editBoundaryBeforeSuffix(_ suffix: String, remove: Bool) -> Bool {
         guard isComposing else { return false }
-        let transition = RustEngineBridge.composingMoveCaret(
-            direction,
+        let transition = RustEngineBridge.composingEditBoundaryBeforeSuffix(
+            suffix,
+            remove: remove,
             settings: settingsProvider.current,
             generation: currentGeneration,
+            nextWordContext: nextWordContext?(),
         )
         apply(transition)
         return !transition.effects.isEmpty
-    }
-
-    /// Runs `edit` with the caret right before `suffix`, the end of `rawInput`,
-    /// then puts the caret back at the end. A step is one scalar of `rawInput`.
-    func editBeforeSuffix(_ suffix: String, _ edit: () -> Void) {
-        moveCaret(.end)
-        for _ in suffix.unicodeScalars {
-            moveCaret(.left)
-        }
-        edit()
-        moveCaret(.end)
     }
 
     public func deleteBackward() {
@@ -396,6 +437,10 @@ public class ComposingManager: ComposingStateProvider, ContinuousCandidateFetche
         }
         if rawInput != transition.rawInput {
             rawInput = transition.rawInput
+        }
+        let nextRawCaretBytes = transition.isComposing ? transition.rawCaretBytes : 0
+        if rawCaretBytes != nextRawCaretBytes {
+            rawCaretBytes = nextRawCaretBytes
         }
         if !transition.effects.isEmpty, composingText != transition.displayText {
             composingText = transition.displayText

@@ -17,8 +17,6 @@ struct GoodTaigiGrid: View {
     @State private var repeatRaw = ""
     /// The text before the caret when a key that can hold ↻ was last released with nothing composed.
     @State private var committed = ""
-    /// Steps from the end of the preedit back to the caret. An edit at the caret leaves it as is.
-    @State private var caretFromEnd = 0
     @State private var tracking = false
     @State private var holdTimer: Task<Void, Never>?
     /// The hold of Delete or of the emoji key.
@@ -38,7 +36,13 @@ struct GoodTaigiGrid: View {
     @State private var wheelOnLeft = false
     @State private var landing = -1
     @State private var endpoint = ""
-    @State private var history: [(String, String)] = []
+    private struct HistoryEntry {
+        let before: String
+        let after: String
+        let wasComposing: Bool
+    }
+
+    @State private var history: [HistoryEntry] = []
     @State private var touching = false
     @State private var petals: [String] = []
     @State private var picked = 0
@@ -74,6 +78,7 @@ struct GoodTaigiGrid: View {
         switches.request(
             key: key,
             raw: raw,
+            composing: parent.composingManager.isComposing,
             mode: mode,
             isFullWidth: isFullWidth,
             left: left,
@@ -239,7 +244,7 @@ struct GoodTaigiGrid: View {
     /// The candidates of the preedit as it is now. The list on screen follows a key press later, so
     /// a quick next key would act on the previous one.
     private func currentSuggestions() -> [AutocompleteSuggestion] {
-        guard !raw.isEmpty, let service = parent.services.autocompleteService as? TaigiAutocompleteService else {
+        guard parent.composingManager.isComposing, let service = parent.services.autocompleteService as? TaigiAutocompleteService else {
             // Without a preedit only next-word rows count, never what is left of the last word.
             return parent.autocompleteContext.suggestions.filter { $0.additionalInfo["consumedBytes"] == nil }
         }
@@ -457,7 +462,7 @@ struct GoodTaigiGrid: View {
             var s = request(k)
             if secondMark {
                 s.previous = k == 5 ? "@double" : "@mark"
-            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < (k == 17 ? 0.32 : 0.38), history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
+            } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < (k == 17 ? 0.32 : 0.38), history.last?.after == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
             stroke = s
@@ -501,15 +506,16 @@ struct GoodTaigiGrid: View {
         }
         var input = s
         if s.previous == "@quick", let prior = history.last {
-            input.raw = prior.0
+            input.raw = prior.before
+            input.composing = prior.wasComposing
         }
         if ended, s.key == GoodTaigiKeys.tone || s.key == GoodTaigiKeys.shortcut {
             // Read at the release: at the touch the host may still show the previous key's composition.
             // The second of two taps still means the text before the first, which may be composed by now.
-            if raw.isEmpty {
+            if !parent.composingManager.isComposing, raw.isEmpty {
                 committed = String((parent.controllerContext.textDocumentProxy.documentContextBeforeInput ?? "").suffix(GoodTaigiKeys.committedLookbehind))
             }
-            if input.raw.isEmpty {
+            if !input.composing, input.raw.isEmpty {
                 input.committed = committed
             }
         }
@@ -544,11 +550,7 @@ struct GoodTaigiGrid: View {
             if change != 0 {
                 clear()
                 if parent.composingManager.isComposing {
-                    for _ in 0 ..< abs(change) {
-                        if parent.composingManager.moveCaret(change > 0 ? .right : .left) {
-                            caretFromEnd += change > 0 ? -1 : 1
-                        }
-                    }
+                    parent.composingManager.moveCaret(change > 0 ? .right : .left, steps: abs(change))
                 } else {
                     if let handler = parent.services.actionHandler as? ActionHandler {
                         handler.clearSpaceMarks()
@@ -596,20 +598,14 @@ struct GoodTaigiGrid: View {
 
     // A new composition would discard previously selected words.
     private func editBoundary(_ suffix: String, remove: Bool) {
-        let composer = parent.composingManager
-        composer.editBeforeSuffix(suffix) {
-            if remove {
-                composer.deleteBackward()
-            } else {
-                composer.appendHyphen()
-            }
-        }
-        caretFromEnd = 0
+        parent.composingManager.editBoundaryBeforeSuffix(suffix, remove: remove)
     }
 
     private func undo() {
-        guard let (before, after) = history.last, after == raw, before != after else { return }
+        guard let entry = history.last, entry.after == raw, entry.before != entry.after else { return }
         history.removeLast()
+        let before = entry.before
+        let after = entry.after
         if !after.hasPrefix(before) {
             let prefix = before.commonPrefix(with: after)
             let rest = after.dropFirst(prefix.count)
@@ -637,7 +633,7 @@ struct GoodTaigiGrid: View {
 
     private func punctuation(_ mark: String, handler: ActionHandler) {
         defer { selection = 0 }
-        let words = raw.isEmpty ? [] : currentSuggestions()
+        let words = parent.composingManager.isComposing ? currentSuggestions() : []
         let choice = words.isEmpty ? nil : words[GoodTaigiKeys.punctuationChoice(words, selected: selection, hanji: parent.keyboardContext.isHanjiFirst)]
         emptyPair = handler.insertGridMark(mark, committing: choice.map(resolved))
     }
@@ -646,19 +642,17 @@ struct GoodTaigiGrid: View {
         guard let handler = parent.services.actionHandler as? ActionHandler else { return }
         endpoint = ""
         // An empty history says nothing about the preedit, so the highlight stays.
-        if let last = history.last, last.1 != raw {
+        if let last = history.last, last.after != raw {
             clear()
-        }
-        if raw.isEmpty {
-            caretFromEnd = 0
         }
         if r.replace {
             undo()
         }
-        if r.action != "split", r.action != "delete", let (prior, current) = history.last, !current.hasPrefix(prior) {
+        if r.action != "split", r.action != "delete", let entry = history.last, !entry.after.hasPrefix(entry.before) {
             history.removeAll()
         }
         let before = raw
+        let wasComposing = parent.composingManager.isComposing
         switch r.action {
         case "abc":
             // The composition is the old script's: it is committed first, as before a space-bar flick, or
@@ -672,7 +666,7 @@ struct GoodTaigiGrid: View {
             if let suffix = r.tokens.first, !suffix.isEmpty, before.hasSuffix(suffix) {
                 editBoundary(suffix, remove: false)
                 if before != raw {
-                    history.append((before, raw))
+                    history.append(HistoryEntry(before: before, after: raw, wasComposing: wasComposing))
                 }
             }
             endpoint = r.endpoint
@@ -706,7 +700,7 @@ struct GoodTaigiGrid: View {
             }
         case "enter":
             defer { selection = 0 }
-            let current = raw.isEmpty ? [] : currentSuggestions()
+            let current = parent.composingManager.isComposing ? currentSuggestions() : []
             if current.indices.contains(selection) {
                 pickSuggestion(current[selection])
             } else {
@@ -729,18 +723,18 @@ struct GoodTaigiGrid: View {
                     handler.nextWordController.clearDisplay()
                 }
                 clear()
-            } else if raw != before, raw.hasPrefix(before), caretFromEnd == 0 {
+            } else if raw != before, raw.hasPrefix(before), parent.composingManager.isCaretAtEnd {
                 // Group undo deletes at the end, so an edit at a moved caret is not a group.
                 if history.count >= 64 {
                     history.removeFirst()
                 }
-                history.append((before, raw))
+                history.append(HistoryEntry(before: before, after: raw, wasComposing: wasComposing))
                 endpoint = r.endpoint
                 selection = 0
             }
         }
         // 斷 with nothing to split keeps its endpoint: a second tap opens the second shortcuts.
-        if raw.isEmpty, r.action != "split" {
+        if !parent.composingManager.isComposing, r.action != "split" {
             clear()
         }
     }

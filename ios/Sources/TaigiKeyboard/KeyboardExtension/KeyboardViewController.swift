@@ -287,7 +287,8 @@ class KeyboardViewController: KeyboardInputViewController, ComposingDelegate {
     /// composingText is display-only ("Soo", tone 1/4 have no diacritics).
     override var autocompleteText: String? {
         if let handler = actionHandler, handler.composingManager.isComposing {
-            return handler.composingManager.rawInput
+            let raw = handler.composingManager.rawInput
+            return raw.isEmpty ? handler.composingManager.composingText : raw
         }
         return super.autocompleteText
     }

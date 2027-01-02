@@ -36,6 +36,24 @@ public extension RustEngineBridge {
         public let displayText: String
         public let effects: [Effect]
         public let isComposing: Bool
+        public let caretUtf16: Int
+        public let rawCaretBytes: Int
+
+        public init(
+            rawInput: String,
+            displayText: String,
+            effects: [Effect],
+            isComposing: Bool,
+            caretUtf16: Int? = nil,
+            rawCaretBytes: Int? = nil,
+        ) {
+            self.rawInput = rawInput
+            self.displayText = displayText
+            self.effects = effects
+            self.isComposing = isComposing
+            self.caretUtf16 = caretUtf16 ?? displayText.utf16.count
+            self.rawCaretBytes = rawCaretBytes ?? rawInput.utf8.count
+        }
 
         public static let noop = ComposingTransition(
             rawInput: "",
@@ -86,6 +104,9 @@ public extension RustEngineBridge {
         /// Hanji with Romanization the engine lists a candidate as a Hanji row
         /// then a romanization row; `.paired` under every other display.
         public let cellScript: Taigi_Engine_CellScript
+        /// Non-zero 63-bit fingerprint of the `ListingBasis` that produced this row
+        /// (`ContinuousResponse.listing_token`), or `nil` when absent.
+        public let listingToken: UInt64?
 
         public init(
             consumedSpanEnd: UInt32,
@@ -96,6 +117,7 @@ public extension RustEngineBridge {
             canonicalTl: String,
             tpsText: String = "",
             cellScript: Taigi_Engine_CellScript = .paired,
+            listingToken: UInt64? = nil,
         ) {
             self.consumedSpanEnd = consumedSpanEnd
             self.syllableCount = syllableCount
@@ -105,6 +127,7 @@ public extension RustEngineBridge {
             self.canonicalTl = canonicalTl
             self.tpsText = tpsText
             self.cellScript = cellScript
+            self.listingToken = listingToken
         }
     }
 
@@ -126,6 +149,27 @@ public extension RustEngineBridge {
         public let hanji: String?
         public let consumedBytes: UInt32
         public let syllableCount: UInt32
+        public let listingToken: UInt64?
+
+        public init(
+            script: Taigi_Engine_CommitScript,
+            roman: String,
+            canonicalText: String,
+            associationTl: String,
+            hanji: String?,
+            consumedBytes: UInt32,
+            syllableCount: UInt32,
+            listingToken: UInt64? = nil,
+        ) {
+            self.script = script
+            self.roman = roman
+            self.canonicalText = canonicalText
+            self.associationTl = associationTl
+            self.hanji = hanji
+            self.consumedBytes = consumedBytes
+            self.syllableCount = syllableCount
+            self.listingToken = listingToken
+        }
 
         /// The wire request.
         var request: Taigi_Engine_CommitContinuous {
@@ -141,6 +185,9 @@ public extension RustEngineBridge {
             }
             request.consumedBytes = consumedBytes
             request.syllableCount = syllableCount
+            if let listingToken {
+                request.listingToken = listingToken
+            }
             return request
         }
     }
@@ -479,6 +526,7 @@ public extension RustEngineBridge {
         _ direction: Taigi_Engine_CaretDirection,
         settings: EngineSettings,
         generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
     ) -> ComposingTransition {
         var move = Taigi_Engine_MoveCaret()
         move.direction = direction
@@ -486,7 +534,26 @@ public extension RustEngineBridge {
             method: .moveCaret(move),
             op: "composingMoveCaret",
             generation: generation,
-            nextWordContext: nil,
+            nextWordContext: nextWordContext,
+            config: continuousAppConfig(settings),
+        )
+    }
+
+    internal static func composingEditBoundaryBeforeSuffix(
+        _ suffix: String,
+        remove: Bool,
+        settings: EngineSettings,
+        generation: UInt64,
+        nextWordContext: Taigi_Engine_NextWordContext? = nil,
+    ) -> ComposingTransition {
+        var edit = Taigi_Engine_EditBoundaryBeforeSuffix()
+        edit.suffix = suffix
+        edit.remove = remove
+        return composingDispatch(
+            method: .editBoundaryBeforeSuffix(edit),
+            op: "composingEditBoundaryBeforeSuffix",
+            generation: generation,
+            nextWordContext: nextWordContext,
             config: continuousAppConfig(settings),
         )
     }
@@ -862,6 +929,9 @@ public extension RustEngineBridge {
             return .noop
         }
         let transition = synthComposing(payload)
+        let listingToken: UInt64? = payload.hasContinuous && payload.continuous.listingToken != 0
+            ? payload.continuous.listingToken
+            : nil
         let candidates: [ContinuousCandidate]? = payload.hasContinuous
             ? payload.continuous.candidates.map { msg in
                 // v3.5.8 Phase 9 Item 5 — `hanji` is proto3 `optional`;
@@ -880,6 +950,7 @@ public extension RustEngineBridge {
                     canonicalTl: msg.canonicalTl,
                     tpsText: msg.tpsText,
                     cellScript: msg.cellScript,
+                    listingToken: listingToken,
                 )
             }
             : nil
@@ -921,6 +992,8 @@ public extension RustEngineBridge {
             displayText: proto.preedit.displayText,
             effects: effects,
             isComposing: proto.isComposing,
+            caretUtf16: proto.hasPreedit ? Int(proto.preedit.caretUtf16) : 0,
+            rawCaretBytes: proto.hasPreedit ? Int(proto.preedit.rawCaret) : 0,
         )
     }
 }
