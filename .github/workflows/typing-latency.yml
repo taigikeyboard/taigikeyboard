@@ -45,6 +45,7 @@ jobs:
           - { name: Android, platform: android, os: ubuntu-24.04, workspace: engine, target: x86_64-linux-android }
           - { name: Web, platform: web, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown }
           - { name: macOS-UI, platform: macos-ui, os: macos-26, workspace: macos, rounds: 3 }
+          - { name: iOS-UI, platform: ios-ui, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim, rounds: 3 }
           - { name: Web-UI, platform: web-ui, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown, rounds: 3 }
     defaults:
       run:
@@ -90,6 +91,12 @@ jobs:
         env:
           TAIGI_MACOS_TARGETS: aarch64-apple-darwin
         run: bash engine/scripts/build-macos-xcframework.sh
+
+      - name: Build the iOS engine archive
+        if: matrix.platform == 'ios-ui'
+        env:
+          TAIGI_IOS_TARGETS: aarch64-apple-ios-sim
+        run: bash engine/scripts/build-xcframework.sh
 
       # The runner's processor is x86_64, so the emulator and the test are too;
       # the app ships arm only.
@@ -214,5 +221,5 @@ jobs:
           python3 tools/typing_latency_report.py --url "$URL" \
             Linux=reports/Linux Windows=reports/Windows macOS=reports/macOS \
             iOS=reports/iOS Android=reports/Android Web=reports/Web \
-            --ui macOS=reports/macOS-UI Web=reports/Web-UI > message.json
+            --ui macOS=reports/macOS-UI iOS=reports/iOS-UI Web=reports/Web-UI > message.json
           curl -fsS --retry 3 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK"

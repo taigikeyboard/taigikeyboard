@@ -43,8 +43,8 @@ class BudgetTests(unittest.TestCase):
         # Memory has no error to allow for.
         self.assertTrue(self.over([1.0] * 100, memory_mb=51))
 
-    def test_rime_and_the_web_have_no_limit(self) -> None:
-        for platform in ("rime", "rime-ui", "web", "web-ui"):
+    def test_rime_the_web_and_the_ios_keyboard_have_no_limit(self) -> None:
+        for platform in ("rime", "rime-ui", "web", "web-ui", "ios-ui"):
             measured = report(typing_latency.PLATFORMS[platform], [999.0] * 100, startup_ms=999)
             self.assertFalse(typing_latency_report.over(measured))
             self.assertIn("|  | POJ | 100 | 999.00 | 999.00 |", typing_latency_report.markdown(measured))

@@ -10,10 +10,12 @@ rest of the machine. PLATFORM picks the key path and where it runs:
   android  the same test, in the emulator or phone `adb` is connected to
   web      web/scripts/typing-latency.mjs, in Node
 
-Those time the engine alone. Two more time a key until the screen is drawn:
+Those time the engine alone. Three more time a key until the screen is drawn:
 
   macos-ui  macos/Tests/TaigiInputMethodCoreTests/TypingLatencyTests.swift, here,
             over the engine archive `make macos-libs` built
+  ios-ui    ios/TaigiKeyboardTests/TypingLatencyTests.swift, in an iPhone
+            simulator, over the engine `make ios-libs` built
   web-ui    web/scripts/typing-latency-ui.mjs, in Chromium
 
 Two measure what the limits come from, RIME, as tools/rime_baseline/build.sh
@@ -24,7 +26,7 @@ built it in desktop/target/rime, and hold it to none:
 
 The report marks a keystroke group's p95 or slowest key, or the engine's
 startup, CPU or memory, that is over its limit by more than the error of the
-measurement (TOLERANCE in typing_latency_report.py); the web version has none.
+measurement (TOLERANCE in typing_latency_report.py); the web version and the iOS keyboard have none.
 It is for reference: only a measurement that cannot be made fails (exit 1). A
 result over a limit is measured for a second batch of rounds first, so one slow
 spell of the machine does not show. Memory counts at its highest round, so there it cannot help.
@@ -101,8 +103,8 @@ def desktop() -> Iterator[Round]:
 
 
 @contextlib.contextmanager
-def ios() -> Iterator[Round]:
-    binary = build_test("engine", "dispatch", "aarch64-apple-ios-sim")
+def simulator() -> Iterator[str]:
+    """The identifier of a booted iPhone simulator."""
     devices = json.loads(run(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
     iphones = [device for runtime, found in sorted(devices.items()) if "SimRuntime.iOS" in runtime
                for device in found if "iPhone" in device["name"]]
@@ -114,12 +116,33 @@ def ios() -> Iterator[Round]:
         run(["xcrun", "simctl", "boot", device["udid"]])
     try:
         run(["xcrun", "simctl", "bootstatus", device["udid"]])
-        # A simulator process sees the Mac's own files.
-        yield lambda out: run(["xcrun", "simctl", "spawn", device["udid"], binary, *TEST_ARGUMENTS],
-                              SIMCTL_CHILD_TAIGI_LATENCY_OUT=str(out), SIMCTL_CHILD_TAIGI_LATENCY_DICTIONARIES=str(DICTIONARIES))
+        yield device["udid"]
     finally:
         if not was_booted:
             clean_up(["xcrun", "simctl", "shutdown", device["udid"]])
+
+
+@contextlib.contextmanager
+def ios() -> Iterator[Round]:
+    binary = build_test("engine", "dispatch", "aarch64-apple-ios-sim")
+    with simulator() as device:
+        # A simulator process sees the Mac's own files.
+        yield lambda out: run(["xcrun", "simctl", "spawn", device, binary, *TEST_ARGUMENTS],
+                              SIMCTL_CHILD_TAIGI_LATENCY_OUT=str(out), SIMCTL_CHILD_TAIGI_LATENCY_DICTIONARIES=str(DICTIONARIES))
+
+
+@contextlib.contextmanager
+def ios_ui() -> Iterator[Round]:
+    with simulator() as device:
+        # Release, as the app ships; `@testable` needs the flag there.
+        xcodebuild = ["xcodebuild", "-project", REPO_ROOT / "ios" / "TaigiKeyboard.xcodeproj", "-scheme", "TaigiKeyboardTests",
+                      "-configuration", "Release", "-destination", f"platform=iOS Simulator,id={device}",
+                      "-derivedDataPath", REPO_ROOT / "ios" / "build" / "typing-latency"]
+        run([*xcodebuild, "build-for-testing", "ENABLE_TESTABILITY=YES", "ONLY_ACTIVE_ARCH=YES"])
+        # xcodebuild hands the test what follows TEST_RUNNER_.
+        yield lambda out: run([*xcodebuild, "test-without-building", "-parallel-testing-enabled", "NO",
+                               "-only-testing:TaigiKeyboardTests/TypingLatencyTests"],
+                              TEST_RUNNER_TAIGI_LATENCY_OUT=str(out), TEST_RUNNER_TAIGI_LATENCY_KEYS=str(KEYS))
 
 
 def ndk_environment(target: str) -> dict[str, str]:
@@ -208,7 +231,7 @@ class Platform:
 
 PLATFORMS = {"desktop": Platform(desktop, ENGINE_MS, RESOURCES), "ios": Platform(ios, ENGINE_MS, RESOURCES),
              "android": Platform(android, ENGINE_MS, RESOURCES), "web": Platform(web, {}, {}),
-             "macos-ui": Platform(macos_ui, UI_MS, None), "web-ui": Platform(web_ui, {}, None),
+             "macos-ui": Platform(macos_ui, UI_MS, None), "ios-ui": Platform(ios_ui, {}, None), "web-ui": Platform(web_ui, {}, None),
              "rime": Platform(rime, {}, {}), "rime-ui": Platform(rime_ui, {}, None)}
 
 

@@ -370,7 +370,7 @@ final class ActionHandlerGestureAutoSpaceTests: XCTestCase {
     }
 }
 
-private final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
+final class StatefulTextDocumentProxy: NSObject, UITextDocumentProxy {
     private var beforeMarked = ""
     private var markedText = ""
     private var markedCaretUTF16 = 0
