@@ -25,10 +25,12 @@ use mmap_host::MmapHandle;
 use phonetics::{InputMode, KeyFamily};
 
 use crate::error::LexiconError;
+use crate::kept_lookups::KeptLookups;
 
 /// Memory-mapped FST syllable inventory (`tl:`, `poj:`, and `tps:` key families) backed by `syllables.fst`.
 pub struct SyllableInventory {
     set: Set<MmappedSetData>,
+    kept_tps_readings: KeptLookups<bool>,
 }
 
 /// Wrapper that lets `fst::Set` own the `MmapHandle` while exposing
@@ -58,7 +60,10 @@ impl SyllableInventory {
         let set = Set::new(data).map_err(|e| {
             LexiconError::InvalidBinary(format!("fst load `{}`: {}", path.display(), e))
         })?;
-        Ok(Self { set })
+        Ok(Self {
+            set,
+            kept_tps_readings: KeptLookups::default(),
+        })
     }
 
     /// Membership test for a single canonical syllable key in the family
@@ -80,6 +85,31 @@ impl SyllableInventory {
         self.contains_prefixed(KeyFamily::for_input_mode(mode).prefix(), syllable)
     }
 
+    /// The length of every syllable of the family implied by `mode` that
+    /// `text` starts with, shortest first: [`Self::contains_in`] of each
+    /// prefix of `text`, in one walk of the index.
+    pub fn leading_syllable_lengths(&self, mode: InputMode, text: &[u8]) -> Vec<usize> {
+        let fst = self.set.as_fst();
+        let mut node = fst.root();
+        for &byte in KeyFamily::for_input_mode(mode).prefix().as_bytes() {
+            let Some(index) = node.find_input(byte) else {
+                return Vec::new();
+            };
+            node = fst.node(node.transition_addr(index));
+        }
+        let mut lengths = Vec::new();
+        for (index, &byte) in text.iter().enumerate() {
+            let Some(transition) = node.find_input(byte) else {
+                break;
+            };
+            node = fst.node(node.transition_addr(transition));
+            if node.is_final() {
+                lengths.push(index + 1);
+            }
+        }
+        lengths
+    }
+
     /// TPS ambiguity-aware membership probe: true when ANY reading of
     /// `syllable` under the TPS ambiguity families is in the `tps:`
     /// inventory (`INVARIANT_TPS_DEFOLD_ENUMERATE` §35). The literal
@@ -90,7 +120,6 @@ impl SyllableInventory {
     /// immediately before a hard close (span end at a stripped separator
     /// barrier); tone-mark restriction is derived inside the pattern.
     pub fn contains_in_tps_readings(&self, syllable: &str, final_only_offsets: &[usize]) -> bool {
-        use fst::{IntoStreamer, Streamer};
         if syllable.is_empty() {
             return false;
         }
@@ -106,6 +135,15 @@ impl SyllableInventory {
         if !crate::tps_pattern::has_ambiguous_glyph(syllable) {
             return false;
         }
+        self.kept_tps_readings
+            .get_or_look_up(syllable, final_only_offsets, || {
+                self.matches_tps_reading(syllable, final_only_offsets)
+            })
+    }
+
+    /// The automaton search of [`Self::contains_in_tps_readings`].
+    fn matches_tps_reading(&self, syllable: &str, final_only_offsets: &[usize]) -> bool {
+        let prefix = KeyFamily::Tps.prefix();
         let mut key = String::with_capacity(prefix.len() + syllable.len());
         key.push_str(prefix);
         key.push_str(syllable);
@@ -119,20 +157,12 @@ impl SyllableInventory {
             crate::tps_pattern::WireMode::Exact,
             &shifted,
         );
+        use fst::{IntoStreamer, Streamer};
         self.set.search(&pattern).into_stream().next().is_some()
     }
 
-    /// Internal helper: probe the underlying fst::Set for `<prefix><syllable>`
-    /// without allocating a new String when the syllable is short enough
-    /// to land on the stack. We currently always allocate; callers stay
-    /// off the hot path (BFS syllabifier loops do ≤ MAX_SYLLABLE_BYTES
-    /// probes per start, well bounded by inventory size).
+    /// Whether `<prefix><syllable>` is in the index.
     fn contains_prefixed(&self, prefix: &str, syllable: &str) -> bool {
-        // Allocate a single String to avoid the cost of two .as_bytes()
-        // calls and a manual byte concat. The fst::Set lookup itself
-        // dominates this branch; the allocation stays as one fresh
-        // String per probe, matching the prior implementation's cost
-        // shape.
         let mut key = String::with_capacity(prefix.len() + syllable.len());
         key.push_str(prefix);
         key.push_str(syllable);

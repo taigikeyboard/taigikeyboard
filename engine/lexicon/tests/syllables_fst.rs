@@ -343,3 +343,35 @@ fn write_set_to_temp_inventory(keys: Vec<String>) -> SyllableInventory {
     );
     SyllableInventory::open(&path).expect("open inventory")
 }
+
+#[test]
+fn leading_syllable_lengths_are_the_prefixes_the_inventory_holds() {
+    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|&(syllable, tone)| (syllable.to_owned(), tone.to_owned()))
+            .collect()
+    };
+    let inventory = build_dual_inventory(
+        &pairs(&[("tsu", "1"), ("tsua", "2"), ("a", "1")]),
+        &pairs(&[("choa", "2"), ("o", "1")]),
+    );
+    for mode in [InputMode::Tl, InputMode::Poj, InputMode::English] {
+        for text in ["tsua2a", "tsuan", "choa2", "o\u{358}", "xa", ""] {
+            let held: Vec<usize> = (1..=text.len())
+                .filter(|&end| {
+                    text.get(..end)
+                        .is_some_and(|prefix| inventory.contains_in(mode, prefix))
+                })
+                .collect();
+            assert_eq!(
+                inventory.leading_syllable_lengths(mode, text.as_bytes()),
+                held,
+                "{mode:?} {text:?}"
+            );
+        }
+    }
+    assert_eq!(
+        inventory.leading_syllable_lengths(InputMode::Tl, b"tsua2a"),
+        [3, 4, 5]
+    );
+}

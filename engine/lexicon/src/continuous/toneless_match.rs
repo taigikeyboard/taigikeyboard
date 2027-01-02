@@ -3,6 +3,8 @@
 
 use phonetics::KeyFamily;
 
+use crate::syllable_faces::SyllableFaces;
+
 /// v3.5.8 — continuous-input abbreviation-collision guard. Returns
 /// `true` iff `record_tl` genuinely matched the queried `key` via its
 /// toneless spelling (`tl_notone`), not via its acronym (`tl_abbrev`).
@@ -30,9 +32,9 @@ use phonetics::KeyFamily;
 /// body still carries an ASCII digit is a numeric-tone (`tl:<tl_num>`)
 /// key, NOT a continuous toneless key, so the guard is skipped rather
 /// than silently filtering a non-continuous caller ([`toneless_body`]).
-fn matches_continuous_tl_toneless_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_tl_toneless_key(key: &str, record_tl: &str, faces: &SyllableFaces) -> bool {
     toneless_body(key, KeyFamily::Tl.prefix()).is_none_or(|body| {
-        face_eq_with_nasal_oo_alias(&KeyFamily::Tl.toneless_face(record_tl), body)
+        face_eq_with_nasal_oo_alias(&faces.toneless_face(KeyFamily::Tl, record_tl), body)
     })
 }
 
@@ -75,9 +77,9 @@ fn face_eq_with_nasal_oo_alias(face: &str, body: &str) -> bool {
 /// `record_tl`'s POJ [`KeyFamily::toneless_face`] equals the `poj:` body. Scope
 /// mirrors the TL guard: a `poj:` key whose body still carries an ASCII
 /// digit is treated as a numeric-tone key and passed through.
-fn matches_continuous_poj_toneless_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_poj_toneless_key(key: &str, record_tl: &str, faces: &SyllableFaces) -> bool {
     toneless_body(key, KeyFamily::Poj.prefix()).is_none_or(|body| {
-        face_eq_with_nasal_oo_alias(&KeyFamily::Poj.toneless_face(record_tl), body)
+        face_eq_with_nasal_oo_alias(&faces.toneless_face(KeyFamily::Poj, record_tl), body)
     })
 }
 
@@ -108,16 +110,16 @@ fn matches_continuous_poj_toneless_key(key: &str, record_tl: &str) -> bool {
 /// numeric-tone (`tps:<tps_num>`) key, not the toneless continuous one,
 /// so the guard passes through (mirrors TL/POJ guards' digit-in-body
 /// bypass).
-fn matches_continuous_tps_toneless_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_tps_toneless_key(key: &str, record_tl: &str, faces: &SyllableFaces) -> bool {
     toneless_body(key, KeyFamily::Tps.prefix())
-        .is_none_or(|body| tps_face_eq(&tps_toneless_faces(record_tl), body))
+        .is_none_or(|body| tps_face_eq(&tps_toneless_faces(record_tl, faces), body))
 }
 
 /// The record's `tps_notone` face plus its C-3a or→er dialect variant
 /// (`None` when the primary has no ㄜ to substitute) — the two TPS
 /// toneless keys the build emits per row.
-fn tps_toneless_faces(record_tl: &str) -> (String, Option<String>) {
-    with_tps_or_variant(KeyFamily::Tps.toneless_face(record_tl))
+fn tps_toneless_faces(record_tl: &str, faces: &SyllableFaces) -> (String, Option<String>) {
+    with_tps_or_variant(faces.toneless_face(KeyFamily::Tps, record_tl))
 }
 
 /// Pair a TPS face with its C-3a or→er dialect variant
@@ -169,13 +171,17 @@ pub(super) fn tps_matched_body(reading: &str, body: &str) -> Option<String> {
 /// routes to [`matches_continuous_tps_toneless_key`]. `hanzi:` and any
 /// unknown prefix pass through (`matches_continuous_tl_toneless_key`
 /// returns `true` for keys lacking the `tl:` prefix).
-pub(super) fn matches_continuous_toneless_key(key: &str, record_tl: &str) -> bool {
+pub(super) fn matches_continuous_toneless_key(
+    key: &str,
+    record_tl: &str,
+    faces: &SyllableFaces,
+) -> bool {
     if key.starts_with(KeyFamily::Poj.prefix()) {
-        matches_continuous_poj_toneless_key(key, record_tl)
+        matches_continuous_poj_toneless_key(key, record_tl, faces)
     } else if key.starts_with(KeyFamily::Tps.prefix()) {
-        matches_continuous_tps_toneless_key(key, record_tl)
+        matches_continuous_tps_toneless_key(key, record_tl, faces)
     } else {
-        matches_continuous_tl_toneless_key(key, record_tl)
+        matches_continuous_tl_toneless_key(key, record_tl, faces)
     }
 }
 
@@ -201,19 +207,27 @@ pub(super) fn matches_continuous_toneless_key(key: &str, record_tl: &str) -> boo
 ///
 /// Sibling of [`matches_continuous_toneless_key`]; the two share the
 /// reconstruction code and only differ in `==` vs `starts_with`.
-pub(super) fn matches_continuous_toneless_prefix_key(key: &str, record_tl: &str) -> bool {
+pub(super) fn matches_continuous_toneless_prefix_key(
+    key: &str,
+    record_tl: &str,
+    faces: &SyllableFaces,
+) -> bool {
     if key.starts_with(KeyFamily::Poj.prefix()) {
-        matches_continuous_poj_toneless_prefix_key(key, record_tl)
+        matches_continuous_poj_toneless_prefix_key(key, record_tl, faces)
     } else if key.starts_with(KeyFamily::Tps.prefix()) {
-        matches_continuous_tps_toneless_prefix_key(key, record_tl)
+        matches_continuous_tps_toneless_prefix_key(key, record_tl, faces)
     } else {
-        matches_continuous_tl_toneless_prefix_key(key, record_tl)
+        matches_continuous_tl_toneless_prefix_key(key, record_tl, faces)
     }
 }
 
-fn matches_continuous_tl_toneless_prefix_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_tl_toneless_prefix_key(
+    key: &str,
+    record_tl: &str,
+    faces: &SyllableFaces,
+) -> bool {
     toneless_body(key, KeyFamily::Tl.prefix()).is_none_or(|body| {
-        starts_with_face_or_nasal_oo_alias(&KeyFamily::Tl.toneless_face(record_tl), body)
+        starts_with_face_or_nasal_oo_alias(&faces.toneless_face(KeyFamily::Tl, record_tl), body)
     })
 }
 
@@ -244,15 +258,23 @@ fn starts_with_face_or_nasal_oo_alias(face: &str, body: &str) -> bool {
         && phonetics::nasal_oo_alias_spelling(face).is_some_and(|alias| alias.starts_with(body))
 }
 
-fn matches_continuous_poj_toneless_prefix_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_poj_toneless_prefix_key(
+    key: &str,
+    record_tl: &str,
+    faces: &SyllableFaces,
+) -> bool {
     toneless_body(key, KeyFamily::Poj.prefix()).is_none_or(|body| {
-        starts_with_face_or_nasal_oo_alias(&KeyFamily::Poj.toneless_face(record_tl), body)
+        starts_with_face_or_nasal_oo_alias(&faces.toneless_face(KeyFamily::Poj, record_tl), body)
     })
 }
 
-fn matches_continuous_tps_toneless_prefix_key(key: &str, record_tl: &str) -> bool {
+fn matches_continuous_tps_toneless_prefix_key(
+    key: &str,
+    record_tl: &str,
+    faces: &SyllableFaces,
+) -> bool {
     toneless_body(key, KeyFamily::Tps.prefix())
-        .is_none_or(|body| tps_face_starts_with(&tps_toneless_faces(record_tl), body))
+        .is_none_or(|body| tps_face_starts_with(&tps_toneless_faces(record_tl, faces), body))
 }
 
 /// Which stored key surface a hydrated hit's body belongs to.
@@ -305,7 +327,11 @@ mod abbrev_collision_guard_tests {
     //! motivating bug: typing `ginalangtsiahpngbesai` surfaced 外夷
     //! (`guā-î`, `tl_abbrev == "gi"`) because the first-syllable key
     //! `tl:gi` also indexes the acronym.
-    use super::matches_continuous_tl_toneless_key as guard;
+    use crate::syllable_faces::SyllableFaces;
+
+    fn guard(key: &str, record_tl: &str) -> bool {
+        super::matches_continuous_tl_toneless_key(key, record_tl, &SyllableFaces::default())
+    }
 
     #[test]
     fn genuine_single_syllable_toneless_match_is_kept() {
@@ -360,7 +386,11 @@ mod poj_abbrev_collision_guard_tests {
     //! share the `poj:` FST namespace with a different word's real
     //! POJ toneless key. Mirrors `abbrev_collision_guard_tests` for
     //! the TL family.
-    use super::matches_continuous_poj_toneless_key as guard;
+    use crate::syllable_faces::SyllableFaces;
+
+    fn guard(key: &str, record_tl: &str) -> bool {
+        super::matches_continuous_poj_toneless_key(key, record_tl, &SyllableFaces::default())
+    }
 
     #[test]
     fn genuine_single_syllable_poj_toneless_match_is_kept() {
@@ -478,7 +508,11 @@ mod dispatcher_tests {
     //! v3.5.9 B-2 — `matches_continuous_toneless_key` dispatcher: routes
     //! `poj:` keys to the POJ guard and everything else (`tl:`, unknown
     //! prefixes) to the TL guard.
-    use super::matches_continuous_toneless_key as dispatch;
+    use crate::syllable_faces::SyllableFaces;
+
+    fn dispatch(key: &str, record_tl: &str) -> bool {
+        super::matches_continuous_toneless_key(key, record_tl, &SyllableFaces::default())
+    }
 
     #[test]
     fn poj_key_routes_to_poj_guard() {
@@ -515,7 +549,15 @@ mod dispatcher_tests {
 
 #[cfg(test)]
 mod nasal_oo_alias_face_tests {
-    use super::{matches_continuous_toneless_key, matches_continuous_toneless_prefix_key};
+    use crate::syllable_faces::SyllableFaces;
+
+    fn matches_continuous_toneless_key(key: &str, record_tl: &str) -> bool {
+        super::matches_continuous_toneless_key(key, record_tl, &SyllableFaces::default())
+    }
+
+    fn matches_continuous_toneless_prefix_key(key: &str, record_tl: &str) -> bool {
+        super::matches_continuous_toneless_prefix_key(key, record_tl, &SyllableFaces::default())
+    }
 
     // The dictionary build indexes the `o͘ⁿ` rendering of the nasal final
     // beside the canonical `onn`, so a row comes back under a key its own

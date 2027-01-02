@@ -112,7 +112,7 @@ CREATE TABLE user_frequency (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(word, tl)
 );
--- Indexes (the UNIQUE autoindex serves `WHERE word IN`)
+-- Indexes (the UNIQUE autoindex serves `WHERE word =`)
 CREATE INDEX idx_count ON user_frequency(count DESC);
 CREATE INDEX idx_last_used ON user_frequency(last_used DESC);
 -- PRAGMA user_version = 3 (v3 = pure-Hanji neutral-tone keys normalized, `會記--得` -> `會記得`)

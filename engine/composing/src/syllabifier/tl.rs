@@ -41,8 +41,8 @@ const MAX_SYLLABLE_BYTES: usize = 10;
 ///
 /// Algorithm: FIFO BFS using `endings` itself as the visited set —
 /// `BTreeSet::insert` returns `true` only on first arrival, which under
-/// unit edge costs is also the minimum depth. Time: O(n × MAX_SYLLABLE_BYTES)
-/// FST lookups, each O(syllable_len). Allocation: one
+/// unit edge costs is also the minimum depth. Time: one FST
+/// walk of at most `MAX_SYLLABLE_BYTES` bytes per reached position. Allocation: one
 /// `to_ascii_lowercase` pass on `input`.
 ///
 /// Public only for the `tests/syllabifier_tl.rs` oracle; no production
@@ -111,10 +111,8 @@ pub(crate) fn valid_span_endings_lowered(
             continue;
         }
         let upper = (cur + MAX_SYLLABLE_BYTES).min(lowered.len());
-        for end in (cur + 1)..=upper {
-            if !lowered.is_char_boundary(end) {
-                continue;
-            }
+        for length in inv.leading_syllable_lengths(mode, &lowered.as_bytes()[cur..upper]) {
+            let end = cur + length;
             // §52 — a typed compound / neutral-tone hyphen is an explicit syllable
             // boundary: no single syllable crosses it (`khi|ah` is never
             // `khiah`). Chains still meet AT a barrier, as in TPS.
@@ -123,7 +121,7 @@ pub(crate) fn valid_span_endings_lowered(
             {
                 continue;
             }
-            if is_single_syllable(lowered, inv, mode, cur, end, barriers) && endings.insert(end) {
+            if ends_whole_syllable(lowered, end, barriers) && endings.insert(end) {
                 queue.push_back((end, depth + 1));
             }
         }
@@ -146,7 +144,13 @@ pub(super) fn is_single_syllable(
     lowered
         .get(start..end)
         .is_some_and(|syllable| inv.contains_in(mode, syllable))
-        && (barriers.contains(&end) || !is_false_toneless_boundary(lowered.as_bytes(), end))
+        && ends_whole_syllable(lowered, end, barriers)
+}
+
+/// The syllable ending at `end` is not the toneless half of one whose tone
+/// digit follows ([`is_single_syllable`]).
+fn ends_whole_syllable(lowered: &str, end: usize, barriers: &[usize]) -> bool {
+    barriers.contains(&end) || !is_false_toneless_boundary(lowered.as_bytes(), end)
 }
 
 /// True when the FST hit at `..end` is a toneless syllable match that

@@ -192,7 +192,11 @@ pub fn fetch_partial_prefix_candidates_unbounded(
             // §35 — prefix guard runs on the MATCHED key: a substituted
             // hit (`tps:ㆬㄒㄧ` under typed `tps:ㄇ`) reconstructs to the
             // matched form; the literal prefix would reject it.
-            if !matches_continuous_toneless_prefix_key(&matched_key, &record.tl) {
+            if !matches_continuous_toneless_prefix_key(
+                &matched_key,
+                &record.tl,
+                ctx.dict.syllable_faces(),
+            ) {
                 continue;
             }
             // Tone pin: a strict-prefix extension is only eligible when
@@ -209,10 +213,9 @@ pub fn fetch_partial_prefix_candidates_unbounded(
             // syllable the user never typed into (`tsuisi` must not surface
             // 水社寮 `tsuí-siā-liâu`). The custom merge below answers the
             // same rule through [`custom_reach`].
-            if !reach
-                .as_ref()
-                .is_none_or(|reach| reach.admits(&matched_key, &record.tl))
-            {
+            if !reach.as_ref().is_none_or(|reach| {
+                reach.admits(&matched_key, &record.tl, ctx.dict.syllable_faces())
+            }) {
                 continue;
             }
             let effective = DictionaryReader::effective_source_bitmask(

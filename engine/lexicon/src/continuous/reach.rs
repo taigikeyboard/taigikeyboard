@@ -2,6 +2,7 @@
 //! for custom entries and partial-prefix extensions.
 
 use super::toneless_match::{tps_face_starts_with, tps_matched_body, with_tps_or_variant, KeyFace};
+use crate::syllable_faces::{SyllableFaces, SyllableSurface};
 use phonetics::KeyFamily;
 
 /// Where a `custom_dictionary.db` entry stands against the typed whole-buffer
@@ -53,27 +54,32 @@ pub(super) fn custom_reach(fused_key: &str, roman: &str) -> CustomReach {
     let ends = if reach.family == KeyFamily::Tps.prefix() {
         let reading = phonetics::api::custom_tps_reading(roman).to_lowercase();
         tps_matched_body(&reading, body)
-            .and_then(|matched_body| reach.syllable_ends(&matched_body, &reading))
+            .and_then(|matched_body| {
+                reach.syllable_ends(&matched_body, &reading, SyllableSurface::derive)
+            })
             .or_else(|| {
                 let alt = phonetics::api::custom_tl_literal_tps_reading(roman)?.to_lowercase();
                 (alt != reading)
                     .then(|| {
-                        tps_matched_body(&alt, body)
-                            .and_then(|matched_body| reach.syllable_ends(&matched_body, &alt))
+                        tps_matched_body(&alt, body).and_then(|matched_body| {
+                            reach.syllable_ends(&matched_body, &alt, SyllableSurface::derive)
+                        })
                     })
                     .flatten()
             })
     } else {
         let reading = phonetics::api::custom_search_reading(roman).to_lowercase();
-        reach.syllable_ends(body, &reading).or_else(|| {
-            if reach.family != KeyFamily::Tl.prefix() {
-                return None;
-            }
-            let alt = phonetics::api::tl_literal_custom_reading(roman)?.to_lowercase();
-            (alt != reading)
-                .then(|| reach.syllable_ends(body, &alt))
-                .flatten()
-        })
+        reach
+            .syllable_ends(body, &reading, SyllableSurface::derive)
+            .or_else(|| {
+                if reach.family != KeyFamily::Tl.prefix() {
+                    return None;
+                }
+                let alt = phonetics::api::tl_literal_custom_reading(roman)?.to_lowercase();
+                (alt != reading)
+                    .then(|| reach.syllable_ends(body, &alt, SyllableSurface::derive))
+                    .flatten()
+            })
     };
     let Some(ends) = ends else {
         return CustomReach::Unreached;
@@ -180,11 +186,13 @@ impl<'a> SyllableReach<'a> {
     /// and `tests/tps_notone_parity.rs` pin all five columns byte-for-byte
     /// against the shipped CSV, so a fail-open here means a real drift, not a
     /// tolerated gap.
-    pub(super) fn admits(&self, matched_key: &str, record_tl: &str) -> bool {
+    pub(super) fn admits(&self, matched_key: &str, record_tl: &str, faces: &SyllableFaces) -> bool {
         let Some(matched_body) = matched_key.strip_prefix(self.family) else {
             return true;
         };
-        let Some(ends) = self.syllable_ends(matched_body, record_tl) else {
+        let Some(ends) = self.syllable_ends(matched_body, record_tl, |surface, reading| {
+            faces.syllable_ends(surface, reading)
+        }) else {
             return true;
         };
         self.reaches_final_syllable(&ends)
@@ -211,14 +219,23 @@ impl<'a> SyllableReach<'a> {
     /// a second face of the same reading, so it is tried when the primary does
     /// not cover the body; the substitution is one Bopomofo scalar for another
     /// of the same width, so the boundaries carry over unchanged.
-    fn syllable_ends(&self, matched_body: &str, record_tl: &str) -> Option<Vec<u32>> {
+    ///
+    /// `derive` is [`SyllableSurface::derive`], or the faces kept for the
+    /// dictionary's rows ([`SyllableFaces::syllable_ends`]).
+    fn syllable_ends(
+        &self,
+        matched_body: &str,
+        record_tl: &str,
+        derive: impl Fn(SyllableSurface, &str) -> (String, Vec<u32>),
+    ) -> Option<Vec<u32>> {
         match KeyFace::of(self.family, matched_body)? {
-            KeyFace::TpsNum | KeyFace::TpsNotone => {
-                let (primary, ends) = if matched_body.chars().any(phonetics::is_tps_tone_mark) {
-                    phonetics::tps_num_syllable_ends_from_tl(record_tl)
+            face @ (KeyFace::TpsNum | KeyFace::TpsNotone) => {
+                let surface = if face == KeyFace::TpsNum {
+                    SyllableSurface::TpsNum
                 } else {
-                    phonetics::tps_notone_syllable_ends_from_tl(record_tl)
+                    SyllableSurface::TpsNotone
                 };
+                let (primary, ends) = derive(surface, record_tl);
                 let faces = with_tps_or_variant(primary);
                 debug_assert!(
                     faces
@@ -230,11 +247,11 @@ impl<'a> SyllableReach<'a> {
                 tps_face_starts_with(&faces, matched_body).then_some(ends)
             }
             face @ (KeyFace::TlNum | KeyFace::TlNotone) => {
-                let num = phonetics::tl_num_syllable_ends_from_tl(record_tl);
+                let num = derive(SyllableSurface::TlNum, record_tl);
                 Self::covering(matched_body, num, face == KeyFace::TlNotone)
             }
             face @ (KeyFace::PojNum | KeyFace::PojNotone) => {
-                let num = phonetics::poj_num_syllable_ends_from_tl(record_tl);
+                let num = derive(SyllableSurface::PojNum, record_tl);
                 Self::covering(matched_body, num, face == KeyFace::PojNotone)
             }
         }

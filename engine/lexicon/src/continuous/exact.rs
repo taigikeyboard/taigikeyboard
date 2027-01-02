@@ -1,55 +1,16 @@
 //! Exact-key continuous fetch: every dictionary candidate whose toneless key
 //! equals a span-local key.
 
-use phonetics::KeyFamily;
-
-use crate::dictionary_reader::{DictionaryReader, Filter};
-use crate::prefix_index::PrefixIndex;
+use crate::dictionary_reader::{DictionaryReader, DictionaryRecord, Filter};
 
 use super::candidate::{merge_custom_dedupe_sort, record_to_candidate};
 use super::tone_pin::TonePin;
 use super::toneless_match::matches_continuous_toneless_key;
 use super::{ConsumedSpan, ContinuousFetchCtx, RawCandidate, COVERAGE_KIND_FULL};
 
-/// Resolve a continuous lookup key to its stored readings.
-///
-/// TPS keys go through the ambiguity-aware automaton
-/// (`PrefixIndex::lookup_exact_tps_readings`, §35): one index walk
-/// returns every reading of the pressed keys, substitution-count
-/// ascending so the user's literal text always resolves first. TL /
-/// POJ / hanji keys keep the plain exact lookup — byte-identical
-/// behavior, zero automaton cost (`matched_key` = the query key,
-/// `subst` = 0).
-///
-/// Every consumer MUST validate records against the returned
-/// `matched_key`, never the query key: a substituted reading's
-/// `tps_notone` reconstruction equals the MATCHED key, and the
-/// literal-key guard would reject every recovered word (Codex
-/// pre-impl 2026-08-19 BLOCK 3).
-fn for_each_exact_reading(
-    prefix_index: &PrefixIndex,
-    key: &str,
-    final_only_offsets: &[usize],
-    mut visit: impl FnMut(&str, u32),
-) {
-    if key.starts_with(KeyFamily::Tps.prefix()) {
-        for (matched_key, rowid, _subst) in
-            prefix_index.lookup_exact_tps_readings(key, final_only_offsets)
-        {
-            visit(&matched_key, rowid);
-        }
-    } else {
-        // TL / POJ / hanji: byte-identical to the pre-§35 exact lookup —
-        // the matched key IS the query key, no per-rowid allocation.
-        for rowid in prefix_index.lookup_exact(key) {
-            visit(key, rowid);
-        }
-    }
-}
-
-/// Every dictionary candidate for one exact continuous key, in FST rowid
-/// order, handed to `sink` one at a time (each carries its record's
-/// `walker_cost`). The single visitor the span-local fetch
+/// Every dictionary record for one exact continuous key, in FST rowid order,
+/// handed to `sink` one at a time with the source bits that count under
+/// `filter`. The single visitor the span-local fetch
 /// ([`fetch_candidates_for_keys_with_barriers`], collects all) and the
 /// walker edge provider ([`best_candidate_for_key_with_barriers`], keeps
 /// the min cost) share, so the two layers cannot drift on which rows qualify —
@@ -58,7 +19,7 @@ fn for_each_exact_reading(
 ///
 /// Per row, validated against the MATCHED key (a substituted TPS reading
 /// reconstructs to the matched key, never the query key — see
-/// [`for_each_exact_reading`]): the source `filter`, the `tl_abbrev` /
+/// [`PrefixIndex::exact_readings`]): the source `filter`, the `tl_abbrev` /
 /// `poj_abbrev` / `tps_abbrev` acronym-collision guard
 /// ([`matches_continuous_toneless_key`] — continuous input is
 /// phonetic-syllable, not acronym; normal-mode `lexicon::search` keeps
@@ -70,12 +31,51 @@ fn for_each_exact_reading(
 /// whole-sentence slot 0 would disagree and a wrong-tone word would
 /// reappear at index 0.
 ///
+/// `filter` is built by the caller.
+///
+/// [`PrefixIndex::exact_readings`]: crate::prefix_index::PrefixIndex::exact_readings
+/// [`best_candidate_for_key_with_barriers`]: super::best_candidate_for_key_with_barriers
+pub(super) fn exact_records_for_key(
+    key: &str,
+    tps_final_only: &[usize],
+    tone_pin: &TonePin,
+    filter: &Filter,
+    ctx: &ContinuousFetchCtx<'_>,
+    mut sink: impl FnMut(DictionaryRecord, u16),
+) {
+    for reading in &*ctx.prefix_index.exact_readings(key, tps_final_only) {
+        let matched_key = &*reading.matched_key;
+        for &rowid in &reading.rowids {
+            let Some(record) = ctx.dict.record(rowid) else {
+                continue;
+            };
+            if !DictionaryReader::passes_filter(record.bitmask, record.kautian_subtag, filter) {
+                continue;
+            }
+            if !matches_continuous_toneless_key(matched_key, &record.tl, ctx.dict.syllable_faces())
+            {
+                continue;
+            }
+            if !tone_pin.admits(Some(matched_key), &record.tl) {
+                continue;
+            }
+            let effective = DictionaryReader::effective_source_bitmask(
+                record.bitmask,
+                record.kautian_subtag,
+                filter,
+            );
+            sink(record, effective);
+        }
+    }
+}
+
+/// [`exact_records_for_key`] as ranked candidates at `consumed_span` (each
+/// carries its record's `walker_cost`).
+///
 /// Exact hits are always `COVERAGE_KIND_FULL`: the key came from a valid
 /// syllable ending. Partial-prefix hits go through
-/// [`fetch_partial_prefix_candidates_unbounded`] instead. `filter` is
-/// built by the caller.
+/// [`fetch_partial_prefix_candidates_unbounded`] instead.
 ///
-/// [`best_candidate_for_key_with_barriers`]: super::best_candidate_for_key_with_barriers
 /// [`fetch_partial_prefix_candidates_unbounded`]: super::fetch_partial_prefix_candidates_unbounded
 pub(super) fn exact_candidates_for_key(
     key: &str,
@@ -86,28 +86,13 @@ pub(super) fn exact_candidates_for_key(
     ctx: &ContinuousFetchCtx<'_>,
     mut sink: impl FnMut(RawCandidate),
 ) {
-    for_each_exact_reading(
-        ctx.prefix_index,
+    exact_records_for_key(
         key,
         tps_final_only,
-        |matched_key, rowid| {
-            let Some(record) = ctx.dict.record(rowid) else {
-                return;
-            };
-            if !DictionaryReader::passes_filter(record.bitmask, record.kautian_subtag, filter) {
-                return;
-            }
-            if !matches_continuous_toneless_key(matched_key, &record.tl) {
-                return;
-            }
-            if !tone_pin.admits(Some(matched_key), &record.tl) {
-                return;
-            }
-            let effective = DictionaryReader::effective_source_bitmask(
-                record.bitmask,
-                record.kautian_subtag,
-                filter,
-            );
+        tone_pin,
+        filter,
+        ctx,
+        |record, effective| {
             sink(record_to_candidate(
                 record,
                 effective,

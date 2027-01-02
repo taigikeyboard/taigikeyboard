@@ -9,7 +9,7 @@ use ranking::{CandidateSortKey, CONTEXT_RANK_NONE};
 use super::candidate::{
     custom_entry_to_candidate, dedupe_by_roman_hanji_span, learned_entry_to_candidate,
 };
-use super::exact::exact_candidates_for_key;
+use super::exact::{exact_candidates_for_key, exact_records_for_key};
 use super::han_lo::has_hanji;
 use super::tone_pin::TonePin;
 use super::{
@@ -407,24 +407,26 @@ pub fn homophone_words_for_key(
     key: &str,
     tps_final_only: &[usize],
     tone_pin: &TonePin,
-    consumed_span: ConsumedSpan,
     ctx: &ContinuousFetchCtx<'_>,
 ) -> Vec<String> {
     let filter = Filter::from_enabled_bitmask(ctx.enabled_sources_bitmask);
     let mut words = Vec::new();
-    exact_candidates_for_key(
+    exact_records_for_key(
         key,
         tps_final_only,
         tone_pin,
-        consumed_span,
         &filter,
         ctx,
-        |cand| {
-            // Hàn-Lô lām: the reading's romanization word, identity
-            // `(canonical-TL, canonical-TL)` (`han_lo::add_roman_twins`).
-            let twin = (ctx.roman_twins && has_hanji(&cand)).then(|| cand.canonical_tl.clone());
-            words.push(cand.display_text);
-            words.extend(twin);
+        |record, _| match record.hanji {
+            Some(hanji) => {
+                words.push(hanji);
+                // Hàn-Lô lām: the reading's romanization word, identity
+                // `(canonical-TL, canonical-TL)` (`han_lo::add_roman_twins`).
+                if ctx.roman_twins {
+                    words.push(record.tl);
+                }
+            }
+            None => words.push(record.tl),
         },
     );
     words
