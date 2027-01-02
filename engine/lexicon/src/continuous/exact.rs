@@ -1,8 +1,6 @@
 //! Exact-key continuous fetch: every dictionary candidate whose toneless key
 //! equals a span-local key.
 
-use phonetics::KeyFamily;
-
 use crate::dictionary_reader::{DictionaryReader, DictionaryRecord, Filter};
 use crate::prefix_index::PrefixIndex;
 
@@ -32,17 +30,9 @@ fn for_each_exact_reading(
     final_only_offsets: &[usize],
     mut visit: impl FnMut(&str, u32),
 ) {
-    if key.starts_with(KeyFamily::Tps.prefix()) {
-        for (matched_key, rowid, _subst) in
-            prefix_index.lookup_exact_tps_readings(key, final_only_offsets)
-        {
-            visit(&matched_key, rowid);
-        }
-    } else {
-        // TL / POJ / hanji: byte-identical to the pre-§35 exact lookup —
-        // the matched key IS the query key, no per-rowid allocation.
-        for rowid in prefix_index.lookup_exact(key) {
-            visit(key, rowid);
+    for reading in &*prefix_index.exact_readings(key, final_only_offsets) {
+        for &rowid in &reading.rowids {
+            visit(&reading.matched_key, rowid);
         }
     }
 }

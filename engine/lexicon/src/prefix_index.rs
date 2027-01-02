@@ -11,10 +11,14 @@
 //! preserved through fst's deterministic byte-sorted iteration. Replaces
 //! both platforms' MARISA-trie + native-bridge stack.
 
+use std::sync::Arc;
+
 use fst::{Automaton, IntoStreamer, Set, Streamer};
 use mmap_host::MmapHandle;
+use phonetics::KeyFamily;
 
 use crate::error::LexiconError;
+use crate::kept_lookups::KeptLookups;
 
 // Separator byte between key and rowid; 0xFF is chosen because it is larger than any valid
 // UTF-8 byte, guaranteeing correct scan boundaries.
@@ -27,6 +31,13 @@ const WIRE_SUFFIX_LEN: usize = 1 + std::mem::size_of::<u32>();
 pub struct PrefixIndex {
     set: Set<MmappedSetData>,
     entry_count: u64,
+    kept_readings: KeptLookups<Arc<[ExactReading]>>,
+}
+
+/// One stored key a typed key reads as, and the rows under it.
+pub(crate) struct ExactReading {
+    pub(crate) matched_key: Box<str>,
+    pub(crate) rowids: Vec<u32>,
 }
 
 /// Wrapper allowing `fst::Set` to take ownership of the mmap handle while
@@ -54,7 +65,11 @@ impl PrefixIndex {
             LexiconError::InvalidBinary(format!("fst load `{}`: {}", path.display(), e))
         })?;
         let entry_count = set.len() as u64;
-        Ok(Self { set, entry_count })
+        Ok(Self {
+            set,
+            entry_count,
+            kept_readings: KeptLookups::default(),
+        })
     }
 
     /// Returns the total number of entries in the FST set.
@@ -340,6 +355,38 @@ impl PrefixIndex {
     fn scan_from(&self, lo: &[u8]) -> Vec<u32> {
         let mut stream = self.set.range().ge(lo).into_stream();
         decode_rowids(&mut stream, lo.len())
+    }
+
+    /// The stored keys `key` reads as, in the order of
+    /// [`Self::lookup_exact_tps_readings`] for a TPS key and [`Self::lookup_exact`]'s
+    /// one key for any other.
+    pub(crate) fn exact_readings(
+        &self,
+        key: &str,
+        final_only_offsets: &[usize],
+    ) -> Arc<[ExactReading]> {
+        self.kept_readings
+            .get_or_look_up(key, final_only_offsets, || {
+                if !key.starts_with(KeyFamily::Tps.prefix()) {
+                    return Arc::new([ExactReading {
+                        matched_key: key.into(),
+                        rowids: self.lookup_exact(key),
+                    }]);
+                }
+                let mut readings: Vec<ExactReading> = Vec::new();
+                for (matched_key, rowid, _) in
+                    self.lookup_exact_tps_readings(key, final_only_offsets)
+                {
+                    match readings.last_mut() {
+                        Some(last) if *last.matched_key == *matched_key => last.rowids.push(rowid),
+                        _ => readings.push(ExactReading {
+                            matched_key: matched_key.into(),
+                            rowids: vec![rowid],
+                        }),
+                    }
+                }
+                readings.into()
+            })
     }
 
     /// Exact-match lookup — returns rowids whose key equals `key` exactly.

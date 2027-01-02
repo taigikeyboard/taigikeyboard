@@ -19,6 +19,7 @@ mod dictionary_filters;
 pub mod dictionary_reader;
 mod error;
 mod handle;
+mod kept_lookups;
 mod paths;
 pub mod prefix_index;
 pub mod requests;

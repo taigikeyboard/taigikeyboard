@@ -76,9 +76,8 @@ impl<'connection> OtherReadings<'connection> {
     fn statement(&mut self) -> rusqlite::Result<&mut CachedStatement<'connection>> {
         let statement = match self.statement.take() {
             Some(statement) => statement,
-            // `|| ''` keeps SQLite from re-planning the statement on every bind.
             None => self.connection.prepare_cached(&format!(
-                "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ?1 AND k.form = ?2 AND k.key >= ?3 AND k.key < ?4 AND k.key GLOB (?5 || '') AND {}\nORDER BY p.learn_count DESC, p.updated_at DESC;",
+                "SELECT p.hanzi, p.roman, p.learn_count\nFROM {TABLE_NAME} p\nJOIN {SEARCH_KEY_TABLE_NAME} k ON k.phrase_id = p.id\nWHERE k.family = ?1 AND k.form = ?2 AND k.key >= ?3 AND k.key < ?4 AND k.key GLOB ?5 AND {}\nORDER BY p.learn_count DESC, p.updated_at DESC;",
                 is_not_literal_sql("k.key", "?6")
             ))?,
         };

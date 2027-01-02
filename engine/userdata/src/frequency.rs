@@ -310,7 +310,7 @@ fn apply_schema(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute_batch(&table_ddl(TABLE_NAME))?;
     add_abbreviation_columns_if_needed(connection)?;
     // No index on `word` alone: the UNIQUE constraint's automatic index
-    // already has it as the leftmost column, so it serves `WHERE word IN`.
+    // already has it as the leftmost column, so it serves `WHERE word =`.
     connection.execute_batch(&format!(
         "CREATE INDEX IF NOT EXISTS idx_count ON {TABLE_NAME}(count DESC);\nCREATE INDEX IF NOT EXISTS idx_last_used ON {TABLE_NAME}(last_used DESC);"
     ))?;

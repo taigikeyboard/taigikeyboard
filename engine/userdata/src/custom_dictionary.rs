@@ -158,10 +158,7 @@ pub struct CustomDictionaryStore {
 const KEYSTROKE_ORDER: &str = "entry.roman, entry.created_at, entry.hanzi, entry.id";
 
 /// One read's search for the other readings of TPS keys (§35). It keeps the
-/// statement for the whole read: `prepare_cached` per key would put it back in
-/// the cache between keys, which clears its bindings, and SQLite plans the
-/// query again after that, since it looks at bound values (`family`, `form`)
-/// when it plans.
+/// statement for the whole read, so the keys share one cache lookup.
 struct OtherReadings<'connection> {
     connection: &'connection Connection,
     statement: Option<CachedStatement<'connection>>,
@@ -179,9 +176,8 @@ impl<'connection> OtherReadings<'connection> {
     fn statement(&mut self) -> rusqlite::Result<&mut CachedStatement<'connection>> {
         let statement = match self.statement.take() {
             Some(statement) => statement,
-            // `|| ''` keeps SQLite from re-planning the statement on every bind.
             None => self.connection.prepare_cached(&format!(
-                "SELECT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2\n  AND search_key.key >= ?3 AND search_key.key < ?4\n  AND search_key.key GLOB (?5 || '')\n  AND {}\nGROUP BY entry.id\nORDER BY MIN(length(search_key.key)), {KEYSTROKE_ORDER};",
+                "SELECT entry.id, entry.roman, entry.hanzi, entry.created_at, entry.updated_at\nFROM {TABLE_NAME} AS entry\nJOIN {SEARCH_KEY_TABLE_NAME} AS search_key ON search_key.entry_id = entry.id\nWHERE search_key.family = ?1 AND search_key.form = ?2\n  AND search_key.key >= ?3 AND search_key.key < ?4\n  AND search_key.key GLOB ?5\n  AND {}\nGROUP BY entry.id\nORDER BY MIN(length(search_key.key)), {KEYSTROKE_ORDER};",
                 is_not_literal_sql("search_key.key", "?6")
             ))?,
         };
