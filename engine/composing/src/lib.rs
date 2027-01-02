@@ -45,3 +45,4 @@ const _: fn() = || {
     fn assert_send<T: Send>() {}
     assert_send::<Engine>();
 };
+mod mobile_symbols;

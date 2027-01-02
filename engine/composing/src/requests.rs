@@ -267,6 +267,17 @@ fn handle_fetch_at_pos(
         .into_iter()
         .map(|candidate| raw_to_proto_candidate(candidate, config))
         .collect();
+    let symbols =
+        if cfg!(any(target_os = "android", target_os = "ios")) && !config.is_roman_only_display() {
+            crate::mobile_symbols::suggestions(
+                &listed.segment_raw,
+                listed.mode,
+                listed.shift + listed.segment_raw.len() as u32,
+                &candidates,
+            )
+        } else {
+            Vec::new()
+        };
     let candidates = if config.splits_single_script_cells() {
         // With roman twins a Hanji row whose reading's roman-only row made the
         // list draws no roman cell: that row is the cell, with the
@@ -299,7 +310,12 @@ fn handle_fetch_at_pos(
         candidates
     };
     (
-        with_continuous(snapshot, ContinuousResponse { candidates }),
+        with_continuous(
+            snapshot,
+            ContinuousResponse {
+                candidates: crate::mobile_symbols::insert(candidates, symbols),
+            },
+        ),
         listing,
     )
 }
