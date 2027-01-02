@@ -179,19 +179,12 @@ pub(crate) fn edge_homophone_words(
     let mut seen = std::collections::HashSet::new();
     let mut words = Vec::new();
     for &(start, end) in continuous_keys.lattice.edges() {
-        let Some(EdgeLookup {
-            raw_span, span_key, ..
-        }) = edge_lookup(continuous_keys, start, end, ctx.mode)
+        let Some(EdgeLookup { span_key, .. }) = edge_lookup(continuous_keys, start, end, ctx.mode)
         else {
             continue;
         };
-        let edge_words = homophone_words_for_key(
-            &span_key.key,
-            &span_key.final_only,
-            &span_key.tone_pin,
-            raw_span,
-            ctx,
-        );
+        let edge_words =
+            homophone_words_for_key(&span_key.key, &span_key.final_only, &span_key.tone_pin, ctx);
         words.extend(
             edge_words
                 .into_iter()

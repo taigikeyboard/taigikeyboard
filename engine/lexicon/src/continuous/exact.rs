@@ -3,7 +3,7 @@
 
 use phonetics::KeyFamily;
 
-use crate::dictionary_reader::{DictionaryReader, Filter};
+use crate::dictionary_reader::{DictionaryReader, DictionaryRecord, Filter};
 use crate::prefix_index::PrefixIndex;
 
 use super::candidate::{merge_custom_dedupe_sort, record_to_candidate};
@@ -47,9 +47,9 @@ fn for_each_exact_reading(
     }
 }
 
-/// Every dictionary candidate for one exact continuous key, in FST rowid
-/// order, handed to `sink` one at a time (each carries its record's
-/// `walker_cost`). The single visitor the span-local fetch
+/// Every dictionary record for one exact continuous key, in FST rowid order,
+/// handed to `sink` one at a time with the source bits that count under
+/// `filter`. The single visitor the span-local fetch
 /// ([`fetch_candidates_for_keys_with_barriers`], collects all) and the
 /// walker edge provider ([`best_candidate_for_key_with_barriers`], keeps
 /// the min cost) share, so the two layers cannot drift on which rows qualify —
@@ -70,21 +70,16 @@ fn for_each_exact_reading(
 /// whole-sentence slot 0 would disagree and a wrong-tone word would
 /// reappear at index 0.
 ///
-/// Exact hits are always `COVERAGE_KIND_FULL`: the key came from a valid
-/// syllable ending. Partial-prefix hits go through
-/// [`fetch_partial_prefix_candidates_unbounded`] instead. `filter` is
-/// built by the caller.
+/// `filter` is built by the caller.
 ///
 /// [`best_candidate_for_key_with_barriers`]: super::best_candidate_for_key_with_barriers
-/// [`fetch_partial_prefix_candidates_unbounded`]: super::fetch_partial_prefix_candidates_unbounded
-pub(super) fn exact_candidates_for_key(
+pub(super) fn exact_records_for_key(
     key: &str,
     tps_final_only: &[usize],
     tone_pin: &TonePin,
-    consumed_span: ConsumedSpan,
     filter: &Filter,
     ctx: &ContinuousFetchCtx<'_>,
-    mut sink: impl FnMut(RawCandidate),
+    mut sink: impl FnMut(DictionaryRecord, u16),
 ) {
     for_each_exact_reading(
         ctx.prefix_index,
@@ -97,7 +92,8 @@ pub(super) fn exact_candidates_for_key(
             if !DictionaryReader::passes_filter(record.bitmask, record.kautian_subtag, filter) {
                 return;
             }
-            if !matches_continuous_toneless_key(matched_key, &record.tl) {
+            if !matches_continuous_toneless_key(matched_key, &record.tl, ctx.dict.syllable_faces())
+            {
                 return;
             }
             if !tone_pin.admits(Some(matched_key), &record.tl) {
@@ -108,6 +104,35 @@ pub(super) fn exact_candidates_for_key(
                 record.kautian_subtag,
                 filter,
             );
+            sink(record, effective);
+        },
+    );
+}
+
+/// [`exact_records_for_key`] as ranked candidates at `consumed_span` (each
+/// carries its record's `walker_cost`).
+///
+/// Exact hits are always `COVERAGE_KIND_FULL`: the key came from a valid
+/// syllable ending. Partial-prefix hits go through
+/// [`fetch_partial_prefix_candidates_unbounded`] instead.
+///
+/// [`fetch_partial_prefix_candidates_unbounded`]: super::fetch_partial_prefix_candidates_unbounded
+pub(super) fn exact_candidates_for_key(
+    key: &str,
+    tps_final_only: &[usize],
+    tone_pin: &TonePin,
+    consumed_span: ConsumedSpan,
+    filter: &Filter,
+    ctx: &ContinuousFetchCtx<'_>,
+    mut sink: impl FnMut(RawCandidate),
+) {
+    exact_records_for_key(
+        key,
+        tps_final_only,
+        tone_pin,
+        filter,
+        ctx,
+        |record, effective| {
             sink(record_to_candidate(
                 record,
                 effective,

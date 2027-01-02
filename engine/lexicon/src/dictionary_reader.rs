@@ -28,6 +28,7 @@
 use mmap_host::MmapHandle;
 
 use crate::error::LexiconError;
+use crate::syllable_faces::SyllableFaces;
 use crate::walker_model::WalkerModel;
 
 const MAGIC: &[u8; 4] = b"TKDB";
@@ -162,6 +163,7 @@ pub struct DictionaryReader {
     bigram_words_start: usize,
     bigram_pairs_start: usize,
     records_start: usize,
+    syllable_faces: SyllableFaces,
 }
 
 impl std::fmt::Debug for DictionaryReader {
@@ -309,7 +311,14 @@ impl DictionaryReader {
             bigram_words_start,
             bigram_pairs_start,
             records_start,
+            syllable_faces: SyllableFaces::default(),
         })
+    }
+
+    /// The key faces of this dictionary's own readings, each syllable derived
+    /// once per open dictionary.
+    pub(crate) fn syllable_faces(&self) -> &SyllableFaces {
+        &self.syllable_faces
     }
 
     /// The continuations of `previous_rowid`'s model word, so spellings of one

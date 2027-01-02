@@ -4,6 +4,7 @@
 //! the macOS `DispatchQueue` — while reads answer on the caller's thread
 //! through a second, read-only connection that never waits.
 
+use rusqlite::config::DbConfig;
 use rusqlite::{params, Connection, OpenFlags};
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -283,6 +284,10 @@ impl UserDataDatabase {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         read_only.busy_timeout(journal.reader_busy_timeout())?;
+        // Plans never depend on bound values, so a cached statement keeps its
+        // plan from key to key. Without it SQLite plans again on every reuse:
+        // returning a statement to the cache clears its bindings.
+        read_only.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
         Ok((writer, read_only))
     }
 

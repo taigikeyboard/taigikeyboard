@@ -23,6 +23,7 @@ mod paths;
 pub mod prefix_index;
 pub mod requests;
 pub mod search;
+mod syllable_faces;
 mod syllable_inventory;
 mod tps_pattern;
 mod walker_model;

@@ -4,13 +4,13 @@
 
 use crate::capacity::LearningCapacity;
 use crate::database::{
-    has_column, immediate_transaction, migrate_to_version, normalize_khinsiann_rows,
-    strip_khinsiann_if_changed, table_exists, JournalMode, StoreSchema, UserDataDatabase,
-    UserDataDatabaseError,
+    deferred_transaction, has_column, immediate_transaction, migrate_to_version,
+    normalize_khinsiann_rows, strip_khinsiann_if_changed, table_exists, JournalMode, StoreSchema,
+    UserDataDatabase, UserDataDatabaseError,
 };
 use crate::timestamp::RESTORED_TIMESTAMP_SQL;
 use rusqlite::types::Value;
-use rusqlite::{params, params_from_iter, Connection};
+use rusqlite::{params, Connection};
 use std::path::PathBuf;
 
 const TABLE_NAME: &str = "user_frequency";
@@ -21,9 +21,6 @@ const ROW_COLUMNS: &str = "word, tl, count, CAST(strftime('%s', last_used) AS IN
 /// One order, most-used first, `(word, tl)` as the final tie-break so equal
 /// counts keep a stable order between two reads.
 const LIST_ORDER: &str = "count DESC, last_used DESC, word ASC, tl ASC";
-/// Words bound per `rows_for_words` statement — one parameter each, well
-/// under SQLite's limit on bound parameters.
-const WORDS_PER_QUERY: usize = 500;
 
 /// The table as the Learning Records page reads it.
 pub(crate) const LEARNING_TABLE: crate::learning_records::Table = crate::learning_records::Table {
@@ -230,8 +227,7 @@ impl UserFrequencyStore {
     }
 
     /// Every learned row for any of `words`, or `None` when the store could
-    /// not be read. Any number of words: they are bound
-    /// `WORDS_PER_QUERY` at a time, one read.
+    /// not be read. Any number of words, one read.
     pub fn rows_for_words(&self, words: &[String]) -> Option<Vec<FrequencyRow>> {
         if words.is_empty() {
             return Some(Vec::new());
@@ -245,18 +241,20 @@ impl UserFrequencyStore {
             }
         }
         self.database.read(|connection| {
-            let mut rows = Vec::new();
-            for chunk in normalized.chunks(WORDS_PER_QUERY) {
-                let placeholders = vec!["?"; chunk.len()].join(",");
-                let mut statement = connection.prepare(&format!(
-                    "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nWHERE word IN ({placeholders});"
+            // One transaction: a file lock per read, not per word.
+            deferred_transaction(connection, |connection| {
+                // Cached: the keystroke path runs it, for a few hundred words.
+                let mut statement = connection.prepare_cached(&format!(
+                    "SELECT {ROW_COLUMNS} FROM {TABLE_NAME}\nWHERE word = ?1;"
                 ))?;
-                let bound = params_from_iter(chunk.iter().map(AsRef::as_ref));
-                for row in statement.query_map(bound, decode_row)? {
-                    rows.push(row?);
+                let mut rows = Vec::new();
+                for word in &normalized {
+                    for row in statement.query_map([word.as_ref()], decode_row)? {
+                        rows.push(row?);
+                    }
                 }
-            }
-            Ok(rows)
+                Ok(rows)
+            })
         })
     }
 

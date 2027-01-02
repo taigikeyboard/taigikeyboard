@@ -210,7 +210,7 @@ impl UserAssociationStore {
         let previous = phonetics::api::learning_hanji_key(previous);
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         self.database.read(|connection| {
-            let mut statement = connection.prepare(&format!(
+            let mut statement = connection.prepare_cached(&format!(
                 "SELECT next_word, next_tl, count, CAST(strftime('%s', last_used) AS INTEGER) * 1000\nFROM {TABLE_NAME}\nWHERE prev_word = ?1\nORDER BY\n    CASE WHEN prev_tl = ?2 THEN 0 WHEN prev_tl = '' THEN 1 ELSE 2 END,\n    count DESC, last_used DESC, id ASC\nLIMIT ?3;"
             ))?;
             let rows = statement.query_map(params![previous.as_ref(), previous_tl, limit], |row| {
