@@ -73,4 +73,21 @@ class TaigiAutocompleteServiceTest {
             )
             assertTrue(service.autocomplete(rawInput = "").isEmpty())
         }
+
+    @Test
+    fun `empty rawInput fetches reselection candidates when still composing`() =
+        runTest {
+            var fetchCalls = 0
+            val service = TaigiAutocompleteService(
+                logger = NullLoggerBackend,
+                continuousFetcher = {
+                    fetchCalls += 1
+                    listOf(cand(consumedSpanEnd = 3, displayText = "我"))
+                },
+            )
+            val result = service.autocomplete(rawInput = "", isComposing = true)
+            assertEquals(1, fetchCalls)
+            assertEquals(1, result.size)
+            assertEquals("我", result[0].displayText)
+        }
 }

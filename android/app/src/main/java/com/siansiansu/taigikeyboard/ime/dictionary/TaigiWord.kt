@@ -98,6 +98,11 @@ data class TaigiWord(
         /** [CELL_SCRIPT] value: the cell shows and commits the Hanji. */
         const val CELL_SCRIPT_HANJI = "hanji"
 
+        // CROSS-PLATFORM INVARIANT — mirrors ios/Sources/TaigiKeyboard/Candidates/Services/TaigiAutocompleteService.swift additionalInfo["listingToken"].
+
+        /** Decimal-string non-zero `ContinuousResponse.listing_token` (63-bit positive Long). */
+        const val LISTING_TOKEN = "listingToken"
+
         /** [CELL_SCRIPT] value: the cell shows and commits the bare romanization. */
         const val CELL_SCRIPT_ROMAN = "roman"
     }

@@ -35,6 +35,8 @@ data class ComposingTransition(
     val displayText: String,
     val effects: List<Effect>,
     val isComposing: Boolean,
+    val caretUtf16: Int = displayText.length,
+    val rawCaretBytes: Int = rawInput.toByteArray(Charsets.UTF_8).size,
 ) {
     sealed class Effect {
         data class UpdatePreedit(
@@ -126,6 +128,11 @@ data class ContinuousCandidate(
      * PAIRED under every other display.
      */
     val cellScript: CellScript = CellScript.CELL_SCRIPT_PAIRED,
+    /**
+     * Non-zero 63-bit fingerprint of the `ListingBasis` that produced this row
+     * (`ContinuousResponse.listing_token`), or `null` when absent.
+     */
+    val listingToken: Long? = null,
 )
 
 /**
@@ -150,12 +157,14 @@ data class ContinuousPick(
     val hanji: String?,
     val consumedBytes: Int,
     val syllableCount: Int,
+    val listingToken: Long? = null,
 ) {
     /** The wire request. */
     fun toRequest(): CommitContinuous {
         // A local, not the property: inside `apply` the builder's own
         // `hanji` would shadow it.
         val hanji = hanji
+        val token = listingToken
         return CommitContinuous
             .newBuilder()
             .setScript(script)
@@ -164,8 +173,10 @@ data class ContinuousPick(
             // R2: canonical TL → NextWord next_tl/prev_tl. Empty → engine
             // falls back to the raw committed slice.
             .setAssociationTl(associationTl)
-            .apply { if (!hanji.isNullOrEmpty()) setHanji(hanji) }
-            .setConsumedBytes(consumedBytes)
+            .apply {
+                if (!hanji.isNullOrEmpty()) setHanji(hanji)
+                if (token != null) setListingToken(token)
+            }.setConsumedBytes(consumedBytes)
             .setSyllableCount(syllableCount)
             .build()
     }
@@ -507,6 +518,29 @@ fun RustEngineBridge.composingMoveCaret(
     )
 }
 
+// Atomically inserts or removes a single ASCII `-` immediately before `suffix` at the end of the
+// pending tail and places the caret at the end, emitting one UpdatePreedit + RefreshCandidates.
+fun RustEngineBridge.composingEditBoundaryBeforeSuffix(
+    suffix: String,
+    remove: Boolean,
+    settings: EngineSettings,
+    generation: Long,
+    nextWordContext: NextWordContext? = null,
+): ComposingTransition {
+    val payload = com.siansiansu.taigikeyboard.engine.proto.EditBoundaryBeforeSuffix
+        .newBuilder()
+        .setSuffix(suffix)
+        .setRemove(remove)
+        .build()
+    return composingDispatch(
+        methodSetter = { it.editBoundaryBeforeSuffix = payload },
+        op = "composingEditBoundaryBeforeSuffix",
+        generation = generation,
+        nextWordContext = nextWordContext,
+        config = continuousAppConfig(settings),
+    )
+}
+
 // The engine commits the whole composition
 // (`combined_display(nailed, pending, config)`), not the literal keystrokes,
 // and answers its auto-space verdict (`finalized_composition_resolution`).
@@ -822,6 +856,7 @@ private inline fun composingFetchDispatch(
     // platform mirrors nothing from it, so only the candidate carrier is
     // decoded (no `synthComposing` walk per fetch).
     val candidates: List<ContinuousCandidate> = if (payload.hasContinuous()) {
+        val listingToken = payload.continuous.listingToken.takeIf { it != 0L }
         payload.continuous.candidatesList.map { msg ->
             // v3.5.8 Phase 9 Item 5 — `hanji` is proto3 `optional`;
             // protobuf-javalite exposes presence via `hasHanji()`.
@@ -837,6 +872,7 @@ private inline fun composingFetchDispatch(
                 canonicalTl = msg.canonicalTl,
                 tpsText = msg.tpsText,
                 cellScript = msg.cellScript,
+                listingToken = listingToken,
             )
         }
     } else {
@@ -908,6 +944,8 @@ private fun synthComposing(proto: ComposingResponse): ComposingTransition {
         displayText = proto.preedit.displayText,
         effects = effects,
         isComposing = proto.isComposing,
+        caretUtf16 = if (proto.hasPreedit()) proto.preedit.caretUtf16 else 0,
+        rawCaretBytes = if (proto.hasPreedit()) proto.preedit.rawCaret else 0,
     )
 }
 

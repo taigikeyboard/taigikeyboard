@@ -124,6 +124,24 @@ class ContinuousPickTest {
         assertEquals("台語", request.hanji)
         assertEquals(7, request.consumedBytes)
         assertEquals(2, request.syllableCount)
+        org.junit.Assert.assertFalse(request.hasListingToken())
+    }
+
+    @Test
+    fun listingToken_roundTripsWhenPresentAndOmitsWhenAbsent() {
+        val withToken = candidate("tâi-gí", "台語").copy(listingToken = 42L)
+        val word = buildContinuousSuggestionsForCandidates(listOf(withToken)).single()
+        val pick = requireNotNull(continuousPick(word))
+        assertEquals(42L, pick.listingToken)
+        val wire = pick.toRequest()
+        org.junit.Assert.assertTrue(wire.hasListingToken())
+        assertEquals(42L, wire.listingToken)
+
+        val withoutToken = candidate("tâi-gí", "台語").copy(listingToken = null)
+        val absentWord = buildContinuousSuggestionsForCandidates(listOf(withoutToken)).single()
+        val absentPick = requireNotNull(continuousPick(absentWord))
+        assertNull(absentPick.listingToken)
+        assertFalse(absentPick.toRequest().hasListingToken())
     }
 
     @Test

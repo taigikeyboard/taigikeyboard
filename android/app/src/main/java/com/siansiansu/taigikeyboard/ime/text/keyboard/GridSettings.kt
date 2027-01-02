@@ -95,11 +95,13 @@ internal class GridSettings(
         left: Boolean,
         letterCase: LetterCase = LetterCase.LOWERCASED,
         isNasalMarkerUppercaseEnabled: Boolean = true,
+        composing: Boolean = raw.isNotEmpty(),
     ): GoodTaigiStroke =
         GoodTaigiStroke
             .newBuilder()
             .setKey(-1)
             .setRaw(raw)
+            .setComposing(composing || raw.isNotEmpty())
             .setMode(mode)
             .setDialect(flags[2] == '1')
             .setKeepEn(flags[3] == '0')

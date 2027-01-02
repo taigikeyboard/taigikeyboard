@@ -156,11 +156,15 @@ class SmartbarManager(
             canSplitWindow = { canSplitWindowProvider() },
         )
 
+    internal var publishedCandidatesToken: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager.StateToken? = null
+        private set
+
     private val candidateClickHandler =
         CandidateClickHandler(
             taigikeyboard = taigikeyboard,
             getCurrentSuggestions = { currentSuggestions },
             getComposingManager = { taigikeyboard.textInputManager.getComposingManager() },
+            getPublishedCandidatesToken = { publishedCandidatesToken },
             onClearCandidates = { clearCandidates() },
             onNextWordPrediction = { displayText, roman -> nextWordController.handleNextWordPrediction(displayText, roman) },
             onRequestCandidateRefresh = { taigikeyboard.textInputManager.requestTaigiCandidateRefresh() },
@@ -471,7 +475,10 @@ class SmartbarManager(
         toolbarManager.updateInputModeSwitcherState(newInputMode)
     }
 
-    fun updateCandidates(suggestions: List<TaigiWord>) {
+    fun updateCandidates(
+        suggestions: List<TaigiWord>,
+        sourceToken: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager.StateToken? = null,
+    ) {
         val view = smartbarView ?: return
 
         if (suggestions.isEmpty()) {
@@ -485,6 +492,7 @@ class SmartbarManager(
         }
 
         currentSuggestions = suggestions
+        publishedCandidatesToken = if (isNextWord) null else sourceToken
         hasCandidates = true
         nextWordController.setShowingNextWord(isNextWord)
 
@@ -593,6 +601,7 @@ class SmartbarManager(
     private fun clearCandidateStrip() {
         clearEpoch++
         currentSuggestions = emptyList()
+        publishedCandidatesToken = null
         hasCandidates = false
 
         if (activeContainer == SmartbarContainer.CANDIDATES ||
