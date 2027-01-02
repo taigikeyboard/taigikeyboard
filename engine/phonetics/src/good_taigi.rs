@@ -376,19 +376,21 @@ fn tails<'a>(s: &Stroke, base: &str) -> Option<Row<'a>> {
         "er" => "h k m",
         "ioo" => return None,
         "oo" | "ere" | "or" | "ior" | "ee" | "ng" | "nn" => "h",
-        _ if let Some(stem) = nasal_stem(base) => {
-            let allowed = tails(s, stem)?;
-            return Some(std::array::from_fn(|i| {
-                if matches!(i, 0 | 1) {
-                    ""
-                } else {
-                    allowed[i]
-                }
-            }));
-        }
+        _ => match nasal_stem(base) {
+            Some(stem) => {
+                let allowed = tails(s, stem)?;
+                return Some(std::array::from_fn(|i| {
+                    if matches!(i, 0 | 1) {
+                        ""
+                    } else {
+                        allowed[i]
+                    }
+                }));
+            }
 
-        _ if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
-        _ => return None,
+            None if ["m", "ng", "nn"].iter().any(|v| base.ends_with(v)) => "h",
+            None => return None,
+        },
     };
     Some(["h", "n", "ng", "nn", "m", "-á", "p", "t", "k"].map(|t| {
         if t == "-á" || valid.split_whitespace().any(|v| v == t) {
