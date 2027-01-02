@@ -375,11 +375,28 @@ fn telex_before_caret(raw: &str, caret: usize, key: &str) -> Option<(String, usi
 /// The TPS Space key's marker in the raw buffer (§31).
 const TPS_SEPARATOR: &str = " ";
 
+fn is_tps_tone_or_separator(ch: char) -> bool {
+    ch == ' ' || phonetics::is_tps_tone_mark(ch)
+}
+
+fn single_tps_tone_mark(s: &str) -> Option<char> {
+    let mut chars = s.chars();
+    let ch = chars.next()?;
+    (chars.next().is_none() && phonetics::is_tps_tone_mark(ch)).then_some(ch)
+}
+
 /// TPS key on the chunk before the caret; the tail after it rides along.
-/// `None` when the key changes nothing: an empty key, or a separator where
-/// nothing precedes the caret or where a tone mark or a separator sits on
-/// either side of it (the syllable is already closed, or the separator would
-/// part a syllable from its own tone mark).
+/// `None` when the key changes nothing: an empty key, a separator where
+/// nothing (or only hyphens) precedes the caret or where a tone mark or
+/// separator sits on either side of the caret (the syllable is already closed,
+/// or the separator would part a syllable from its own tone mark), or
+/// repeating the same tone (matching `telex::apply_telex_key`).
+///
+/// Consecutive tones overwrite the trailing tone mark or Space (tones 1/4/8
+/// included), except when the prefix before the caret consists solely of tone
+/// marks (buffer starting with tone marks keeps appending). Space after an
+/// already-marked syllable stays refused so every platform keeps its
+/// Space-opens-window / Space-commits behavior.
 fn tps_key_before_caret(
     raw: &str,
     caret: usize,
@@ -388,17 +405,52 @@ fn tps_key_before_caret(
 ) -> Option<(String, usize)> {
     let prefix = &raw[..caret];
     if key == TPS_SEPARATOR {
-        let closes_syllable = |c: char| c == ' ' || phonetics::is_tps_tone_mark(c);
-        if closes_syllable(prefix.chars().next_back()?) || prefix.bytes().all(|b| b == b'-') {
+        if is_tps_tone_or_separator(prefix.chars().next_back()?)
+            || prefix.bytes().all(|b| b == b'-')
+        {
             return None;
         }
-        if raw[caret..].chars().next().is_some_and(closes_syllable) {
+        if raw[caret..]
+            .chars()
+            .next()
+            .is_some_and(is_tps_tone_or_separator)
+        {
             return None;
         }
         return Some(insert_at_caret(raw, caret, key));
     }
     if key.is_empty() {
         return None;
+    }
+    let prefix_only_tone_marks =
+        !prefix.is_empty() && prefix.chars().all(phonetics::is_tps_tone_mark);
+    if !prefix_only_tone_marks {
+        if let Some(last) = prefix
+            .chars()
+            .next_back()
+            .filter(|&c| is_tps_tone_or_separator(c))
+        {
+            let base = &prefix[..prefix.len() - last.len_utf8()];
+            if !base.is_empty() {
+                let (adjusted, replace_last) =
+                    phonetics::tps_input_adjust_with_rules(key, base, rules);
+                if let Some(new_mark) = single_tps_tone_mark(&adjusted) {
+                    if phonetics::normalize_tps_lookup_scalar(last)
+                        == phonetics::normalize_tps_lookup_scalar(new_mark)
+                    {
+                        return None;
+                    }
+                    let (raw, caret) = delete_before_caret(raw, caret)?;
+                    return match replace_last {
+                        Some(replacement) => {
+                            let (raw, caret) = replace_before_caret(&raw, caret, &replacement)?;
+                            Some(insert_at_caret(&raw, caret, &adjusted))
+                        }
+                        None => Some(insert_at_caret(&raw, caret, &adjusted)),
+                    };
+                }
+            }
+        }
     }
     let (adjusted, replace_last) = phonetics::tps_input_adjust_with_rules(key, prefix, rules);
     match replace_last {

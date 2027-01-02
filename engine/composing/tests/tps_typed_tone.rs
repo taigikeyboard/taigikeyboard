@@ -21,11 +21,15 @@
 //! `walker_fixed_inputs_prod.rs`.
 
 use crate::common::{
-    build_dictionary_fst_tps, build_syllables_fst_tps, build_tkdb_v4, empty_association_bin,
-    fetch_hanji_with_custom, install_lexicon, Row,
+    build_dictionary_fst_tps, build_syllables_fst_tps, build_tkdb_v4, config,
+    empty_association_bin, fetch_hanji_with_custom, install_lexicon, req, Row,
 };
 use crate::tps_hanji_conversion::row;
+use composing::api::CaretDirection;
+use composing::{requests, Engine, Intent};
 use lexicon::CustomEntry;
+use protos::engine::composing_request::Method;
+use protos::engine::{ComposingResponse, TpsKey};
 use test_support::{engine_install_lock, write_temp};
 
 /// The wrong reading is always the more frequent one, so only the pin can
@@ -236,4 +240,156 @@ fn interior_space_splits_vowel_cluster_from_single_syllable_reading() {
     let split = fetch_hanji("ㄧ ㄚˋ");
     assert_eq!(split.first().map(String::as_str), Some("伊仔"), "{split:?}");
     assert!(!has(&split, "野"), "{split:?}");
+}
+
+fn send_tps_key(engine: &mut Engine, key: &str) -> ComposingResponse {
+    requests::handle(
+        &req(Method::TpsKey(TpsKey { key: key.into() })),
+        engine,
+        &config("tps"),
+    )
+    .unwrap()
+}
+
+fn type_tps_keys(engine: &mut Engine, keys: &str) -> ComposingResponse {
+    keys.chars()
+        .map(|key| send_tps_key(engine, &key.to_string()))
+        .last()
+        .expect("at least one key")
+}
+
+fn raw_of(engine: &Engine) -> String {
+    match engine.snapshot_state().phase {
+        composing::Phase::Continuous { raw, .. } => raw,
+        composing::Phase::Idle => String::new(),
+    }
+}
+
+#[test]
+fn consecutive_regular_tones_overwrite_and_same_tone_is_noop() {
+    let _guard = engine_install_lock();
+    install_fixture_tps();
+
+    let mut engine = Engine::new();
+    type_tps_keys(&mut engine, "ㄉㄞˊ");
+    assert_eq!(raw_of(&engine), "ㄉㄞˊ");
+
+    // Typing tone 7 right after tone 5 overwrites ˊ -> ˫.
+    let resp = send_tps_key(&mut engine, "˫");
+    assert!(!resp.effect.is_empty());
+    assert_eq!(raw_of(&engine), "ㄉㄞ˫");
+
+    // Repeating the same tone mark is a no-op (matching Telex).
+    let repeat = send_tps_key(&mut engine, "˫");
+    assert!(repeat.effect.is_empty());
+    assert_eq!(raw_of(&engine), "ㄉㄞ˫");
+
+    // Candidate lookup on the overwritten buffer filters to tone 7 (大), not tone 5 (台).
+    let list = fetch_hanji(&raw_of(&engine));
+    assert!(has(&list, "大"), "{list:?}");
+    assert!(!has(&list, "台"), "{list:?}");
+
+    // Tone 9 digit `9` overwrites a preceding tone mark or Space; repeating `9` is a no-op.
+    let mut tone9 = Engine::new();
+    type_tps_keys(&mut tone9, "ㄗㄤˋ9");
+    assert_eq!(raw_of(&tone9), "ㄗㄤˆ");
+    assert!(send_tps_key(&mut tone9, "9").effect.is_empty());
+
+    let mut space_to_tone9 = Engine::new();
+    type_tps_keys(&mut space_to_tone9, "ㄗㄤ 9");
+    assert_eq!(raw_of(&space_to_tone9), "ㄗㄤˆ");
+}
+
+#[test]
+fn consecutive_tone_1_4_8_and_regular_tones_overwrite_while_space_after_mark_stays_refused() {
+    let _guard = engine_install_lock();
+    install_leading_untoned_fixture();
+
+    // Tone 1 (Space) -> tone 3 (˪) overwrites Space on open rime `ㄎㄨㄧ`.
+    let mut open = Engine::new();
+    type_tps_keys(&mut open, "ㄎㄨㄧ ");
+    assert_eq!(raw_of(&open), "ㄎㄨㄧ ");
+    assert!(send_tps_key(&mut open, " ").effect.is_empty());
+    let tone1_list = fetch_hanji(&raw_of(&open));
+    assert!(has(&tone1_list, "開"), "{tone1_list:?}");
+    assert!(!has(&tone1_list, "氣"), "{tone1_list:?}");
+
+    send_tps_key(&mut open, "˪");
+    assert_eq!(raw_of(&open), "ㄎㄨㄧ˪");
+    let tone3_list = fetch_hanji(&raw_of(&open));
+    assert!(has(&tone3_list, "氣"), "{tone3_list:?}");
+    assert!(!has(&tone3_list, "開"), "{tone3_list:?}");
+
+    // Space after an already-marked syllable stays refused (opens candidate window / commits).
+    assert!(send_tps_key(&mut open, " ").effect.is_empty());
+    assert_eq!(raw_of(&open), "ㄎㄨㄧ˪");
+
+    // Tone 4 (Space after stop coda) -> tone 8 (˙ -> U+0307) <-> tone 2 (ˋ) on `ㄐㄧㆵ`.
+    let mut checked = Engine::new();
+    type_tps_keys(&mut checked, "ㄐㄧㄉ ");
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵ ");
+    let tone4_list = fetch_hanji(&raw_of(&checked));
+    assert!(has(&tone4_list, "這"), "{tone4_list:?}");
+    assert!(!has(&tone4_list, "一"), "{tone4_list:?}");
+
+    // Tone 4 -> tone 8: Space removed and Rule 6 turns ˙ into combining U+0307.
+    send_tps_key(&mut checked, "˙");
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵ\u{0307}");
+    let tone8_list = fetch_hanji(&raw_of(&checked));
+    assert!(has(&tone8_list, "一"), "{tone8_list:?}");
+    assert!(!has(&tone8_list, "這"), "{tone8_list:?}");
+
+    // Repeating tone 8 (`˙` after combining `\u{0307}`) is a no-op.
+    assert!(send_tps_key(&mut checked, "˙").effect.is_empty());
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵ\u{0307}");
+
+    // Space after tone 8 stays refused.
+    assert!(send_tps_key(&mut checked, " ").effect.is_empty());
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵ\u{0307}");
+
+    // Tone 8 -> regular tone 2 -> tone 8.
+    send_tps_key(&mut checked, "ˋ");
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵˋ");
+    send_tps_key(&mut checked, "˙");
+    assert_eq!(raw_of(&checked), "ㄐㄧㆵ\u{0307}");
+
+    // Syllabic nasal: Space overwritten by tone mark still triggers Rule 4-4 (ㄇ -> ㆬ).
+    let mut nasal = Engine::new();
+    type_tps_keys(&mut nasal, "ㄇ ˫");
+    assert_eq!(raw_of(&nasal), "ㆬ˫");
+}
+
+#[test]
+fn leading_tone_marks_at_buffer_start_do_not_overwrite() {
+    // Prefix consisting solely of tone marks keeps appending without overwrite.
+    let mut engine = Engine::new();
+    type_tps_keys(&mut engine, "ˋˊ˫˙ˋ");
+    assert_eq!(raw_of(&engine), "ˋˊ˫˙ˋ");
+
+    // Space after leading-only tone marks stays refused (never becomes a leading space).
+    assert!(send_tps_key(&mut engine, " ").effect.is_empty());
+    assert_eq!(raw_of(&engine), "ˋˊ˫˙ˋ");
+
+    // Once a syllable body follows, consecutive tones on that syllable DO overwrite.
+    let mut mixed = Engine::new();
+    type_tps_keys(&mut mixed, "ˋㄍㄚˋˊ");
+    assert_eq!(raw_of(&mixed), "ˋㄍㄚˊ");
+    assert!(send_tps_key(&mut mixed, " ").effect.is_empty());
+    assert_eq!(raw_of(&mixed), "ˋㄍㄚˊ");
+
+    // Mid-buffer caret: editing after a syllable's tone overwrites only before the caret.
+    let mut mid = Engine::new();
+    type_tps_keys(&mut mid, "ㄍㄚˋㄅㄚ");
+    for _ in 0..2 {
+        mid.apply(
+            Intent::MoveCaret {
+                direction: Some(CaretDirection::Left),
+            },
+            &config("tps"),
+        );
+    }
+    send_tps_key(&mut mid, "ˊ");
+    assert_eq!(raw_of(&mid), "ㄍㄚˊㄅㄚ");
+    assert!(send_tps_key(&mut mid, " ").effect.is_empty());
+    assert_eq!(raw_of(&mid), "ㄍㄚˊㄅㄚ");
 }
