@@ -287,18 +287,22 @@ impl ComposingManager {
         self.apply(transition, &settings, executor);
     }
 
-    /// Steps the caret inside the pending tail. Not a buffer change: the
-    /// engine asks for no fetch — the candidates on
-    /// screen still describe the same text.
+    /// Steps the caret inside the pending tail. Outside a TPS Hanji
+    /// conversion, the engine asks for a refetch (`RefreshCandidates`) so the
+    /// candidate list tracks the caret; returns whether it did.
     pub fn move_caret(
         &mut self,
         direction: CaretDirection,
         executor: &mut dyn ComposingEffectExecutor,
-    ) {
+    ) -> bool {
         log::debug!("moveCaret");
         let settings = self.current_settings();
         let transition = engine::move_caret(direction, &settings, self.stamp());
+        let asks_refetch = transition
+            .as_ref()
+            .is_some_and(|t| t.effects.contains(&Effect::RefreshCandidates));
         self.apply(transition, &settings, executor);
+        asks_refetch
     }
 
     /// Commits the composition as rendered: `CommitRaw` for TL and POJ, and
@@ -626,6 +630,7 @@ impl ComposingManager {
             hanji: candidate.hanji.as_deref(),
             consumed_bytes: candidate.consumed_span_end,
             syllable_count: candidate.syllable_count,
+            listing_token: candidate.listing_token,
         }
     }
 

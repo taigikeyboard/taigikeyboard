@@ -1243,6 +1243,44 @@ public  final class GoodTaigiStroke extends
 
   }
 
+  public static final int COMPOSING_FIELD_NUMBER = 25;
+  private boolean composing_;
+  /**
+   * <pre>
+   * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+   * </pre>
+   *
+   * <code>bool composing = 25;</code>
+   * @return The composing.
+   */
+  @java.lang.Override
+  public boolean getComposing() {
+    return composing_;
+  }
+  /**
+   * <pre>
+   * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+   * </pre>
+   *
+   * <code>bool composing = 25;</code>
+   * @param value The composing to set.
+   */
+  private void setComposing(boolean value) {
+
+    composing_ = value;
+  }
+  /**
+   * <pre>
+   * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+   * </pre>
+   *
+   * <code>bool composing = 25;</code>
+   */
+  private void clearComposing() {
+
+    composing_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2590,6 +2628,46 @@ public  final class GoodTaigiStroke extends
       return this;
     }
 
+    /**
+     * <pre>
+     * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+     * </pre>
+     *
+     * <code>bool composing = 25;</code>
+     * @return The composing.
+     */
+    @java.lang.Override
+    public boolean getComposing() {
+      return instance.getComposing();
+    }
+    /**
+     * <pre>
+     * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+     * </pre>
+     *
+     * <code>bool composing = 25;</code>
+     * @param value The composing to set.
+     * @return This builder for chaining.
+     */
+    public Builder setComposing(boolean value) {
+      copyOnWrite();
+      instance.setComposing(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+     * </pre>
+     *
+     * <code>bool composing = 25;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearComposing() {
+      copyOnWrite();
+      instance.clearComposing();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiStroke)
   }
   @java.lang.Override
@@ -2629,12 +2707,13 @@ public  final class GoodTaigiStroke extends
             "letterCase_",
             "forceLowercaseNasalMarker_",
             "committed_",
+            "composing_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0000\u0001\u0018\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u0018\u0000\u0000\u0001\u0019\u0018\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
               "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a\u0010\u0007\u0011\u0007\u0012\u0007" +
-              "\u0013\u021a\u0014\u021a\u0016\f\u0017\u0007\u0018\u0208";
+              "\u0013\u021a\u0014\u021a\u0016\f\u0017\u0007\u0018\u0208\u0019\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

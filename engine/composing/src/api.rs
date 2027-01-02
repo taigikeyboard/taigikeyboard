@@ -105,16 +105,52 @@ pub struct Usage {
 }
 
 /// What a `FetchAtPos` list was built from: the pending tail, the segments
-/// nailed before it and where the list starts
-/// (`crate::conversion::word_list_start`). Not the whole [`Phase`]: the
-/// caret moves without a refetch (desktop `MoveCaret` keeps the list on
-/// screen), and it only changes what is listed through `word_list_start`
-/// — never outside a conversion, at every word boundary under one.
+/// nailed before it, and the `ListingScope` (desktop TPS conversion anchor,
+/// caret-scoped prefix `raw[..caret]`, or the last nailed segment).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListingBasis {
     raw: String,
     nailed: Vec<NailedSegment>,
-    word_list_start: Option<WordListStart>,
+    scope: ListingScope,
+}
+
+/// Which slice of `Phase::Continuous` a `FetchAtPos` lists and a
+/// `CommitContinuous` picks against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ListingScope {
+    /// Desktop TPS inline Hanji conversion (`AppConfig.hanji_conversion`, H4).
+    Conversion(WordListStart),
+    /// Standard continuous composing: the pending prefix `raw[..caret]`
+    /// (empty list when `caret == 0` and nothing is nailed).
+    CaretPrefix(usize),
+    /// Standard continuous composing at `caret == 0` with segments nailed:
+    /// the last nailed segment's `raw_text` alone (in-composition reselection).
+    LastNailedSegment,
+}
+
+impl ListingScope {
+    /// Resolves the active scope of `phase` under `config`; `None` when idle.
+    pub(crate) fn of(phase: &Phase, config: &AppConfig) -> Option<Self> {
+        let Phase::Continuous {
+            raw,
+            caret,
+            nailed,
+            conversion,
+        } = phase
+        else {
+            return None;
+        };
+        if let Some(start) =
+            crate::conversion::word_list_start(nailed, raw, *caret, conversion.as_ref(), config)
+        {
+            return Some(Self::Conversion(start));
+        }
+        if *caret == 0 && !nailed.is_empty() {
+            Some(Self::LastNailedSegment)
+        } else {
+            Some(Self::CaretPrefix(*caret))
+        }
+    }
 }
 
 impl ListingBasis {
@@ -122,10 +158,11 @@ impl ListingBasis {
     /// idle (nothing is listed).
     pub(crate) fn of(phase: &Phase, config: &AppConfig) -> Option<Self> {
         let (raw, nailed) = Self::tail(phase)?;
+        let scope = ListingScope::of(phase, config)?;
         Some(Self {
             raw: raw.to_owned(),
             nailed: nailed.to_vec(),
-            word_list_start: Self::start_of(phase, config),
+            scope,
         })
     }
 
@@ -133,12 +170,89 @@ impl ListingBasis {
     /// [`of`](Self::of) compared without building one.
     pub(crate) fn matches(&self, phase: &Phase, config: &AppConfig) -> bool {
         Self::tail(phase).is_some_and(|(raw, nailed)| self.raw == raw && self.nailed == nailed)
-            && self.word_list_start == Self::start_of(phase, config)
+            && ListingScope::of(phase, config) == Some(self.scope)
+    }
+
+    /// Deterministic non-zero 63-bit FNV-1a fingerprint of this basis (`raw`,
+    /// every `NailedSegment` field matched by [`matches`](Self::matches), and
+    /// `scope`). Bit 63 stays clear so the value stays positive in Kotlin
+    /// signed `Long`, Swift `UInt64`, and Rust `u64`.
+    pub(crate) fn token(&self) -> u64 {
+        const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+        const PRIME: u64 = 0x0100_0000_01b3;
+        fn feed_byte(h: &mut u64, b: u8) {
+            *h ^= u64::from(b);
+            *h = h.wrapping_mul(PRIME);
+        }
+        fn feed_u64(h: &mut u64, v: u64) {
+            for b in v.to_le_bytes() {
+                feed_byte(h, b);
+            }
+        }
+        fn feed_str(h: &mut u64, s: &str) {
+            feed_u64(h, s.len() as u64);
+            for b in s.as_bytes() {
+                feed_byte(h, *b);
+            }
+        }
+        fn feed_opt_str(h: &mut u64, s: Option<&str>) {
+            match s {
+                Some(s) => {
+                    feed_byte(h, 1);
+                    feed_str(h, s);
+                }
+                None => feed_byte(h, 0),
+            }
+        }
+
+        let mut h = OFFSET;
+        feed_str(&mut h, &self.raw);
+        feed_u64(&mut h, self.nailed.len() as u64);
+        for seg in &self.nailed {
+            let NailedSegment {
+                display_text,
+                canonical_text,
+                raw_text,
+                association_tl,
+                hanji,
+                raw_span,
+                syllable_count,
+                is_picked,
+                picked_while_paused,
+            } = seg;
+            feed_str(&mut h, display_text);
+            feed_str(&mut h, canonical_text);
+            feed_str(&mut h, raw_text);
+            feed_str(&mut h, association_tl);
+            feed_opt_str(&mut h, hanji.as_deref());
+            feed_u64(&mut h, raw_span.0 as u64);
+            feed_u64(&mut h, raw_span.1 as u64);
+            feed_byte(&mut h, *syllable_count);
+            feed_byte(&mut h, u8::from(*is_picked));
+            feed_byte(&mut h, u8::from(*picked_while_paused));
+        }
+        match self.scope {
+            ListingScope::Conversion(WordListStart::InTail(start)) => {
+                feed_byte(&mut h, 1);
+                feed_u64(&mut h, start as u64);
+            }
+            ListingScope::Conversion(WordListStart::LastNailed) => {
+                feed_byte(&mut h, 2);
+            }
+            ListingScope::CaretPrefix(caret) => {
+                feed_byte(&mut h, 3);
+                feed_u64(&mut h, caret as u64);
+            }
+            ListingScope::LastNailedSegment => {
+                feed_byte(&mut h, 4);
+            }
+        }
+        (h & 0x7fff_ffff_ffff_ffff).max(1)
     }
 
     /// Where a list of `phase` starts under `config`
-    /// ([`crate::conversion::word_list_start`]); `None` when idle or for the
-    /// whole tail's list.
+    /// ([`crate::conversion::word_list_start`]); `None` when idle or outside a
+    /// TPS Hanji conversion.
     pub(crate) fn start_of(phase: &Phase, config: &AppConfig) -> Option<WordListStart> {
         match phase {
             Phase::Continuous {
@@ -392,6 +506,8 @@ pub struct ContinuousPick {
     pub script: Option<CommitScript>,
     /// Display romanization of the candidate.
     pub roman: String,
+    /// Optional non-zero `ListingBasis` fingerprint echoed from `FetchAtPos`.
+    pub listing_token: Option<u64>,
 }
 
 /// What a `ComposingRequest` asks the engine to do. Decoded from
@@ -465,14 +581,17 @@ pub enum Intent {
         /// leaves it empty.
         context: ranking::ContextRanks,
     },
-    /// Nail a candidate segment in `Phase::Continuous`. The engine takes
-    /// `pending[..consumed_bytes]` as the nailed segment's raw text and
-    /// keeps `pending[consumed_bytes..]` as the new pending tail. When
-    /// `consumed_bytes >= pending.len()`, this becomes a final commit and
-    /// exits to Idle. Caller (Phase 6+ proto layer) is responsible for
-    /// `consumed_bytes` aligning with both UTF-8 char boundaries and TL
-    /// syllable boundaries returned by the syllabifier. The engine resolves
-    /// what the pick writes itself (R5, `commit_text::resolve_commit_text`).
+    /// Commit a candidate segment in `Phase::Continuous` using the active
+    /// `ListingScope` (`CaretPrefix`, `LastNailedSegment`, or desktop TPS
+    /// `Conversion`). In `CaretPrefix(scope_len)`, the engine nails
+    /// `pending[..consumed_bytes]`; in `LastNailedSegment`, it replaces
+    /// `nailed.last().raw_text[..consumed_bytes]` and keeps any unconsumed
+    /// slice ahead of `pending`. Finalization happens only when `new_pending`
+    /// is empty (not merely `consumed_bytes >= pending.len()`). Under
+    /// `Conversion`, the pick never finalizes. When `listing_token` is
+    /// `Some`, a mismatch against the live `ListingBasis` ignores the pick.
+    /// The engine resolves what the pick writes itself (R5,
+    /// `commit_text::resolve_commit_text`).
     CommitContinuous {
         /// v3.5.8 Phase 9 Bug 1 (Option A): canonical key for freq/NextWord.
         /// Empty → the commit is ignored.
@@ -484,7 +603,7 @@ pub enum Intent {
         /// Learned phrases (§50): the picked candidate's hanji, `None` when
         /// the pick carried none (contract on the `CommitContinuous` proto).
         hanji: Option<String>,
-        /// Bytes consumed from the pending raw tail by this pick.
+        /// Bytes consumed from the active scope's raw slice by this pick.
         consumed_bytes: usize,
         /// Number of syllables represented by the picked candidate.
         syllable_count: u8,
@@ -494,6 +613,8 @@ pub enum Intent {
         script: Option<CommitScript>,
         /// The pick's display romanization (`CandidateMessage.roman`).
         roman: String,
+        /// Optional non-zero `ListingBasis` fingerprint echoed from `FetchAtPos`.
+        listing_token: Option<u64>,
     },
     /// A NextWord prediction tap (D1) — contract on the `CommitPrediction` proto.
     CommitPrediction {
@@ -533,11 +654,23 @@ pub enum Intent {
         /// When true, `ㄧ` cycles through `ㆳ` (`ㄧ → ㆪ → ㆳ → ㄧ`).
         include_inn_variant: bool,
     },
+    /// Mobile GoodTaigi: atomically insert or remove a single ASCII `-`
+    /// immediately before `suffix` at the end of the pending tail and place the
+    /// caret at the end of the updated tail, emitting one `UpdatePreedit` and
+    /// one `RefreshCandidates`.
+    EditBoundaryBeforeSuffix {
+        /// Expected suffix at the end of the pending tail.
+        suffix: String,
+        /// `true` removes the `-` before `suffix`; `false` inserts one.
+        remove: bool,
+    },
     /// Composing caret — step one char inside the pending tail, one word over
     /// a converted word, or jump to the tail's start / end; see the
-    /// `MoveCaret` proto comment for the contract (no refetch, a move the
-    /// caret cannot make = no effects unless a conversion is rebuilt, re-open
-    /// under a conversion).
+    /// `MoveCaret` proto comment for the contract (outside a TPS Hanji
+    /// conversion, emits `RefreshCandidates` and un-nails with
+    /// `UnnailedCaret::AfterIt`; under one, emits no refetch unless stepping
+    /// left from `0` with a segment nailed, which re-opens with
+    /// `UnnailedCaret::BeforeIt` and emits `RefreshCandidates`).
     /// `None` is a wire direction the engine does not know (unspecified or
     /// newer than this build) and steps nowhere.
     MoveCaret {
@@ -613,13 +746,14 @@ impl Engine {
     }
 
     /// What a `FetchAtPos` ranks against (`PendingSnapshot`): the text it
-    /// lists (`crate::WordListStart::listed` — part of the pending tail, or
-    /// the last nailed segment's raw text followed by the tail) and the word
-    /// that text follows — the converted word ending where it starts, else the
-    /// segment nailed before it — when that is a word
-    /// (`NailedSegment::context_word`). With no segment before it, the list
-    /// starts the composition and follows the committed context (§56);
-    /// anything else before it — glyphs — cuts the context.
+    /// lists (under a TPS Hanji conversion, `crate::WordListStart::listed`;
+    /// otherwise `raw[..caret]`, or the last nailed segment's `raw_text` when
+    /// `caret == 0` with segments nailed) and the word that text follows — the
+    /// converted word ending where it starts, else the segment nailed before
+    /// it — when that is a word (`NailedSegment::context_word`). With no
+    /// segment before it, the list starts the composition and follows the
+    /// committed context (§56); anything else before it — glyphs — cuts the
+    /// context.
     pub fn pending_snapshot(&self, config: &AppConfig) -> PendingSnapshot {
         let Phase::Continuous {
             raw,
@@ -633,15 +767,33 @@ impl Engine {
                 context: ListContext::Committed,
             };
         };
-        let start = self
-            .word_list_start(config)
-            .unwrap_or(WordListStart::InTail(0));
-        let (listed_raw, list_start) = start.listed(nailed, raw);
-        // The segments nailed before the listed text: the last nailed
-        // segment's list reads that segment itself.
-        let nailed_before = match start {
-            WordListStart::LastNailed => nailed.split_last().map_or(&[][..], |(_, rest)| rest),
-            WordListStart::InTail(_) => &nailed[..],
+        let Some(scope) = ListingScope::of(&self.state.phase, config) else {
+            return PendingSnapshot {
+                listed_raw: String::new(),
+                context: ListContext::Committed,
+            };
+        };
+        let (listed_raw, list_start, nailed_before) = match scope {
+            ListingScope::Conversion(start) => {
+                let (listed_raw, list_start) = start.listed(nailed, raw);
+                // The segments nailed before the listed text: the last nailed
+                // segment's list reads that segment itself.
+                let nailed_before = match start {
+                    WordListStart::LastNailed => {
+                        nailed.split_last().map_or(&[][..], |(_, rest)| rest)
+                    }
+                    WordListStart::InTail(_) => &nailed[..],
+                };
+                (listed_raw, list_start, nailed_before)
+            }
+            ListingScope::CaretPrefix(caret) => (raw[..caret].to_string(), 0, &nailed[..]),
+            ListingScope::LastNailedSegment => {
+                let (listed_raw, nailed_before) = match nailed.split_last() {
+                    Some((last, rest)) => (last.raw_text.clone(), rest),
+                    None => (String::new(), &[][..]),
+                };
+                (listed_raw, 0, nailed_before)
+            }
         };
         let segment_before = if list_start == 0 {
             nailed_before.last().cloned()

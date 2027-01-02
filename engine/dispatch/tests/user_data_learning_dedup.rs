@@ -108,6 +108,7 @@ fn commit_continuous_from(row: &CandidateMessage, is_hanji_first: bool) -> Commi
         hanji: row.hanji.clone(),
         consumed_bytes: row.consumed_span_end,
         syllable_count: row.syllable_count,
+        listing_token: None,
     }
 }
 
@@ -383,6 +384,7 @@ fn composing_learning_deduplicates_against_dictionaries_and_shares_one_gate() {
             hanji: Some("按".to_owned()),
             consumed_bytes: 3,
             syllable_count: 1,
+            listing_token: None,
         }),
     );
     let fin_disabled = composing_with(
@@ -395,6 +397,7 @@ fn composing_learning_deduplicates_against_dictionaries_and_shares_one_gate() {
             hanji: Some("呢".to_owned()),
             consumed_bytes: 3,
             syllable_count: 1,
+            listing_token: None,
         }),
     );
     assert_eq!(

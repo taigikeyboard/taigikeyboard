@@ -62,6 +62,7 @@ fn mid_commit_pushes_segment_and_emits_ordered_effects() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -105,6 +106,7 @@ fn mid_commit_chains_raw_span_from_previous_segment() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -117,6 +119,7 @@ fn mid_commit_chains_raw_span_from_previous_segment() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "仔".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -141,6 +144,7 @@ fn final_commit_exits_to_idle_emits_word_selected() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -184,6 +188,7 @@ fn final_commit_carries_nailed_segments_as_preceding() {
                 syllable_count: 1,
                 script: Some(CommitScript::Roman),
                 roman: display.to_string(),
+                listing_token: None,
             },
             &config_tl(),
         );
@@ -197,6 +202,7 @@ fn final_commit_carries_nailed_segments_as_preceding() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "食".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -228,6 +234,7 @@ fn commit_continuous_out_of_range_is_noop() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "X".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -258,6 +265,7 @@ fn commit_continuous_at_non_char_boundary_is_noop() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "X".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -276,6 +284,7 @@ fn commit_continuous_zero_bytes_is_noop() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "X".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -294,6 +303,7 @@ fn commit_continuous_empty_display_is_noop() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: String::new(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -315,6 +325,7 @@ fn reset_after_a_nail_discards_the_whole_composition() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -357,6 +368,7 @@ fn append_under_continuous_extends_pending_only() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -372,6 +384,7 @@ fn append_under_continuous_extends_pending_only() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -431,6 +444,7 @@ fn delete_backward_under_continuous_pops_nailed_when_pending_empty() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -481,6 +495,7 @@ fn delete_backward_pop_to_a_picked_segment_emits_no_nextword_effect() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -493,6 +508,7 @@ fn delete_backward_pop_to_a_picked_segment_emits_no_nextword_effect() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "仔".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -533,6 +549,7 @@ fn delete_backward_pops_multi_char_display_emits_no_document_deletes() {
             syllable_count: 2,
             script: Some(CommitScript::Roman),
             roman: "珠仔".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -596,6 +613,7 @@ fn snapshot_under_continuous_raw_input_pending_only_display_text_whole_compositi
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -745,6 +763,7 @@ fn commit_raw_after_a_nailed_segment_reads_the_tail_for_the_hyphen() {
         syllable_count: 1,
         script: Some(CommitScript::Hanji),
         roman: "tsua".to_string(),
+        listing_token: None,
     };
 
     // trace: "tsuagua" nails 珠 over "tsua", tail "gua" → writes "珠gua",
@@ -854,6 +873,7 @@ fn commit_raw_under_continuous_after_mid_commit_commits_whole_composition() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "紙".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -958,6 +978,7 @@ fn full_span_commit_consumes_the_trailing_separator_marker() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "詩".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1077,6 +1098,7 @@ fn commit_preedit_then_insert_external_with_nailed_prefix_combines_all() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1110,6 +1132,7 @@ fn commit_raw_under_continuous_raw_empty_after_unnail_commits_nailed_only() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "珠".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1164,6 +1187,7 @@ fn commit_raw_with_empty_tail_carries_earlier_nails_as_preceding() {
                 syllable_count: 1,
                 script: Some(CommitScript::Roman),
                 roman: display.to_string(),
+                listing_token: None,
             },
             &config_tl(),
         );
@@ -1249,6 +1273,7 @@ fn bug1_mid_commit_marks_display_and_nails_canonical() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tāi-uân".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1285,6 +1310,7 @@ fn bug1_final_commit_documents_display_but_word_selected_uses_canonical() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tāi-uân".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1317,6 +1343,7 @@ fn bug1_backspace_pop_keeps_canonical_no_document_delete() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tāi-uân".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1329,6 +1356,7 @@ fn bug1_backspace_pop_keeps_canonical_no_document_delete() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "gí".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -1373,6 +1401,7 @@ fn empty_canonical_roman_pick_is_ignored() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tsu".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );

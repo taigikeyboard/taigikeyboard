@@ -147,4 +147,26 @@ final class ActionHandlerContinuousPickTests: XCTestCase {
         ).request
         XCTAssertFalse(hanjiless.hasHanji, "§50: a hanji-less pick sends no hanji")
     }
+
+    func testListingToken_roundTripsThroughSuggestionToWire() throws {
+        let withToken = RustEngineBridge.ContinuousCandidate(
+            consumedSpanEnd: 7,
+            syllableCount: 2,
+            displayText: "台語",
+            roman: "tâi-gí",
+            hanji: "台語",
+            canonicalTl: "tâi-gí",
+            listingToken: 42,
+        )
+        let suggestion = try XCTUnwrap(handed([withToken]).first)
+        let pick = try XCTUnwrap(ActionHandler.continuousPick(for: suggestion))
+        XCTAssertEqual(pick.listingToken, 42)
+        XCTAssertTrue(pick.request.hasListingToken)
+        XCTAssertEqual(pick.request.listingToken, 42)
+
+        let absentSuggestion = try XCTUnwrap(handed([candidate(roman: "tâi-gí", hanji: "台語")]).first)
+        let absentPick = try XCTUnwrap(ActionHandler.continuousPick(for: absentSuggestion))
+        XCTAssertNil(absentPick.listingToken)
+        XCTAssertFalse(absentPick.request.hasListingToken)
+    }
 }

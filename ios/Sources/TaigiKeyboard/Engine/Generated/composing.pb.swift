@@ -493,6 +493,16 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     set {method = .tpsManualConvert(newValue)}
   }
 
+  /// Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+  /// immediately before `suffix` at the end of the pending tail.
+  public var editBoundaryBeforeSuffix: Taigi_Engine_EditBoundaryBeforeSuffix {
+    get {
+      if case .editBoundaryBeforeSuffix(let v)? = method {return v}
+      return Taigi_Engine_EditBoundaryBeforeSuffix()
+    }
+    set {method = .editBoundaryBeforeSuffix(newValue)}
+  }
+
   /// The shell's next-word envelope, so the engine applies the composition's
   /// next-word handshakes in this same call (one FFI hop per commit, see
   /// `Effect`). Every request that can commit, nail or reset carries it; a
@@ -549,6 +559,9 @@ public nonisolated struct Taigi_Engine_ComposingRequest: Sendable {
     case recordExternalCommit(Taigi_Engine_RecordExternalCommit)
     /// Desktop / Web: manual conversion of the TPS glyph before the caret.
     case tpsManualConvert(Taigi_Engine_TpsManualConvert)
+    /// Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+    /// immediately before `suffix` at the end of the pending tail.
+    case editBoundaryBeforeSuffix(Taigi_Engine_EditBoundaryBeforeSuffix)
 
   }
 
@@ -616,8 +629,11 @@ public nonisolated struct Taigi_Engine_AppendHyphen: Sendable {
 
 /// Delete one grapheme before the caret. Emptying the composition exits to
 /// Idle with the abort trio; nothing is deleted from the document (the
-/// char only lived in the marked region). Pending empty with segments
-/// nailed → unnails the last one.
+/// char only lived in the marked region). With segments nailed and the caret at
+/// 0 (whether pending is empty, or non-empty outside a TPS Hanji conversion),
+/// unnails the last segment and places the caret after its reopened text
+/// (`UnnailedCaret::AfterIt`). Under a TPS Hanji conversion with non-empty
+/// pending text, `caret == 0` stays a no-op.
 public nonisolated struct Taigi_Engine_DeleteBackward: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -700,7 +716,12 @@ public nonisolated struct Taigi_Engine_Reset: Sendable {
 }
 
 /// v3.5.8 Phase 6 — Pure read: returns the candidate list for the current
-/// `Phase::Continuous { raw }` (the whole buffer). The engine builds the
+/// `Phase::Continuous { raw, caret, nailed }`. Outside a TPS Hanji conversion,
+/// the list is scoped to the editing caret: `raw[..caret]` when `caret > 0` or
+/// nothing is nailed (empty list when `caret == 0` and nothing is nailed), or
+/// the last nailed segment's `raw_text` alone when `caret == 0` with segments
+/// nailed (in-composition reselection). Multi-word sentence synthesis stays
+/// available (`ListShape::Sentence`), and the engine builds the
 /// `(consumed_span, key)` pairs with `composing::shadow::build_continuous_keys`
 /// — one shadow → lattice path for every mode (the hyphen shadow makes
 /// `tâi-uân` produce the same `tl:<toneless>` keys as `taiuan`; TPS keys
@@ -767,11 +788,16 @@ public nonisolated struct Taigi_Engine_FetchAtPos: Sendable {
 
 /// v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
 /// payload mirrors `Intent::CommitContinuous` (engine-side state machine
-/// from Phase 4): the engine takes `pending[..consumed_bytes]` as the
-/// committed segment's raw text and keeps the remainder as the new pending
-/// tail. `consumed_bytes >= pending.len()` becomes a final commit (exit
-/// to Idle). Programmer-error inputs (out-of-range / non-char-boundary
-/// `consumed_bytes`, no `script`, empty `canonical_text`) collapse to noop.
+/// from Phase 4): outside a TPS Hanji conversion, when `caret > 0` or nothing
+/// is nailed the pick consumes `pending[..consumed_bytes]` within the scoped
+/// prefix `pending[..caret]`; when `caret == 0` with segments nailed the pick
+/// replaces the last nailed segment's `raw_text[..consumed_bytes]` and keeps
+/// the remainder before the existing suffix. Completing the scoped prefix or
+/// nailed segment moves the caret to the end of the remaining tail; a partial
+/// pick keeps the caret at the end of the remaining scoped slice. Empty
+/// remaining tail becomes a final commit (exit to Idle). Programmer-error
+/// inputs (out-of-range / non-char-boundary `consumed_bytes`, no `script`,
+/// empty `canonical_text`) collapse to noop.
 ///
 /// Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
 /// a TPS composition), the pick is of the word `FetchAtPos` listed: the
@@ -854,11 +880,26 @@ public nonisolated struct Taigi_Engine_CommitContinuous: Sendable {
   /// canonical TL).
   public var roman: String = String()
 
+  /// Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+  /// When present, the engine verifies it matches the live `ListingBasis`
+  /// (`raw`, `nailed`, `ListingScope`) and ignores the pick
+  /// (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+  /// direct/synthetic callers.
+  public var listingToken: UInt64 {
+    get {_listingToken ?? 0}
+    set {_listingToken = newValue}
+  }
+  /// Returns true if `listingToken` has been explicitly set.
+  public var hasListingToken: Bool {self._listingToken != nil}
+  /// Clears the value of `listingToken`. Subsequent reads from it will return its default value.
+  public mutating func clearListingToken() {self._listingToken = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _hanji: String? = nil
+  fileprivate var _listingToken: UInt64? = nil
 }
 
 /// A tap on a NextWord prediction (`nextword.proto` `EnginePrediction`),
@@ -1164,29 +1205,58 @@ public nonisolated struct Taigi_Engine_TpsManualConvert: Sendable {
   public init() {}
 }
 
+/// Mobile GoodTaigi (斷 split / undo): atomically insert (`remove = false`)
+/// or remove (`remove = true`) a single ASCII `-` immediately before
+/// `suffix` at the end of the pending tail, moving the caret to the end of
+/// the updated tail and emitting one `UpdatePreedit` + `RefreshCandidates`.
+/// No-op when Idle, when `suffix` is empty or does not match the end of the
+/// pending tail, or (when `remove = true`) when the byte immediately before
+/// `suffix` is not `-`.
+public nonisolated struct Taigi_Engine_EditBoundaryBeforeSuffix: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var suffix: String = String()
+
+  public var remove: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 /// Move the caret inside the pending tail: LEFT / RIGHT step
 /// one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
 /// Windows and Linux), START / END jump to the tail's first / last position
-/// (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
-/// response carries `UpdatePreedit` (with the new `caret_utf16`) and NO
-/// `RefreshCandidates`: candidates, highlight and page stay. A move the caret
-/// cannot make — a step past an edge of the pending tail (the caret never
-/// enters a nailed segment), a jump to the edge it already sits at — leaves it
-/// where it is, with no effects unless a conversion is rebuilt (below). Every mutator
-/// then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
-/// the character before it, `TelexKey` and `TpsKey` on
-/// the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
-/// RIGHT while dragging. Other mobile layouts leave the caret at the end.
+/// (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). Outside a TPS Hanji conversion, moving
+/// the caret changes the caret-scoped candidate list, so the response carries
+/// `UpdatePreedit` (carrying the new `caret_utf16`; `ComposingResponse.preedit`
+/// carries both `caret_utf16` and `raw_caret`) followed by
+/// `RefreshCandidates`; stepping LEFT from the start of the tail with a
+/// segment nailed re-opens that segment with the caret placed AFTER its
+/// reopened text (`UnnailedCaret::AfterIt`), emitting
+/// `NextWordClearForNewComposing` when the remaining last segment was not
+/// picked or none is left. START never re-opens: it stops at the tail's start.
+/// A move the caret cannot make — a step past an edge of the pending tail
+/// (with nothing nailed), a jump to the edge it already sits at — leaves it
+/// where it is, with no effects unless a conversion is rebuilt (below). Every
+/// mutator then edits at the caret: `Append` inserts there, `DeleteBackward`
+/// acts on the character before it (or un-nails at `caret == 0` outside a TPS
+/// Hanji conversion), `TelexKey` and `TpsKey` on the chunk before it. On
+/// mobile the GoodTaigi candidate key sends LEFT and RIGHT while dragging.
+/// Other mobile layouts leave the caret at the end.
 /// Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
-/// a TPS tail): a step over a converted word moves past the whole word, and a
-/// step left from the start of the tail with a segment nailed re-opens that
-/// segment — its glyphs go back in front of the tail, the caret before them —
-/// answering as `DeleteBackward`'s un-nail does (`UpdatePreedit`,
-/// `RefreshCandidates`, after `NextWordClearForNewComposing` when the segment
-/// left last was nailed as shown or none is left). START never re-opens: it
-/// stops at the tail's start. A tail the request converts and the phase holds no conversion
-/// for is walked first, and that new conversion is answered with
-/// `UpdatePreedit` even when the caret does not move.
+/// a TPS tail): a step over a converted word moves past the whole word, the
+/// response carries `UpdatePreedit` and NO `RefreshCandidates`, and a step left
+/// from the start of the tail with a segment nailed re-opens that segment — its
+/// glyphs go back in front of the tail, the caret before them
+/// (`UnnailedCaret::BeforeIt`) — answering as `DeleteBackward`'s un-nail does
+/// (`UpdatePreedit`, `RefreshCandidates`, after `NextWordClearForNewComposing`
+/// when the segment left last was nailed as shown or none is left). A tail the
+/// request converts and the phase holds no conversion for is walked first, and
+/// that new conversion is answered with `UpdatePreedit` even when the caret
+/// does not move.
 public nonisolated struct Taigi_Engine_MoveCaret: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1316,6 +1386,11 @@ public nonisolated struct Taigi_Engine_ComposingResponse: @unchecked Sendable {
     /// caret (`MoveCaret`). Idle → 0.
     public var caretUtf16: UInt32 = 0
 
+    /// UTF-8 byte offset of the editing caret inside `raw_input`
+    /// (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+    /// hidden tone digit or POJ fold maps two raw positions to one display offset.
+    public var rawCaret: UInt32 = 0
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public init() {}
@@ -1337,6 +1412,12 @@ public nonisolated struct Taigi_Engine_ContinuousResponse: Sendable {
   // methods supported on all messages.
 
   public var candidates: [Taigi_Engine_CandidateMessage] = []
+
+  /// Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+  /// `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+  /// `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+  /// before async refresh publishes) are rejected.
+  public var listingToken: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1696,7 +1777,7 @@ nonisolated extension Taigi_Engine_CaretDirection: SwiftProtobuf._ProtoNameProvi
 
 nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ComposingRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\u{a}start\0\u{1}append\0\u{3}append_hyphen\0\u{4}\u{2}delete_backward\0\u{4}\u{2}commit_raw\0\u{4}\u{2}commit_preedit_then_insert_external\0\u{1}reset\0\u{4}\u{c}fetch_at_pos\0\u{3}commit_continuous\0\u{4}\u{2}commit_prediction\0\u{4}\u{6}telex_key\0\u{3}move_caret\0\u{3}tps_key\0\u{3}commit_as_shown\0\u{3}commit_as_typed\0\u{3}confirm_composition_then_insert\0\u{3}tps_cycle\0\u{3}resolve_idle_key\0\u{3}disarm_auto_space\0\u{3}record_external_commit\0\u{3}next_word_context\0\u{3}host_cursor\0\u{3}tps_manual_convert\0\u{3}edit_boundary_before_suffix\0\u{b}set_selected_candidate_index\0\u{b}query_state\0\u{b}commit_derived\0\u{b}enter_continuous\0\u{b}reset_continuous\0\u{b}select_candidate\0\u{b}replace_last\0\u{c}\u{14}\u{1}\u{c}\u{15}\u{1}\u{c}\u{f}\u{1}\u{c}\u{1e}\u{1}\u{c}!\u{1}\u{c}\u{11}\u{1}\u{c}\u{d}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1979,6 +2060,19 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
           self.method = .tpsManualConvert(v)
         }
       }()
+      case 53: try {
+        var v: Taigi_Engine_EditBoundaryBeforeSuffix?
+        var hadOneofValue = false
+        if let current = self.method {
+          hadOneofValue = true
+          if case .editBoundaryBeforeSuffix(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.method = .editBoundaryBeforeSuffix(v)
+        }
+      }()
       default: break
       }
     }
@@ -2078,9 +2172,17 @@ nonisolated extension Taigi_Engine_ComposingRequest: SwiftProtobuf.Message, Swif
     try { if let v = self._hostCursor {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 51)
     } }()
-    try { if case .tpsManualConvert(let v)? = self.method {
+    switch self.method {
+    case .tpsManualConvert?: try {
+      guard case .tpsManualConvert(let v)? = self.method else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 52)
-    } }()
+    }()
+    case .editBoundaryBeforeSuffix?: try {
+      guard case .editBoundaryBeforeSuffix(let v)? = self.method else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 53)
+    }()
+    default: break
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2370,7 +2472,7 @@ nonisolated extension Taigi_Engine_FetchAtPos: SwiftProtobuf.Message, SwiftProto
 
 nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CommitContinuous"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_bytes\0\u{3}syllable_count\0\u{3}canonical_text\0\u{3}association_tl\0\u{1}hanji\0\u{1}script\0\u{1}roman\0\u{b}display_text\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}consumed_bytes\0\u{3}syllable_count\0\u{3}canonical_text\0\u{3}association_tl\0\u{1}hanji\0\u{1}script\0\u{1}roman\0\u{3}listing_token\0\u{b}display_text\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2385,6 +2487,7 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
       case 6: try { try decoder.decodeSingularStringField(value: &self._hanji) }()
       case 7: try { try decoder.decodeSingularEnumField(value: &self.script) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.roman) }()
+      case 9: try { try decoder.decodeSingularUInt64Field(value: &self._listingToken) }()
       default: break
       }
     }
@@ -2416,6 +2519,9 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
     if !self.roman.isEmpty {
       try visitor.visitSingularStringField(value: self.roman, fieldNumber: 8)
     }
+    try { if let v = self._listingToken {
+      try visitor.visitSingularUInt64Field(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2427,6 +2533,7 @@ nonisolated extension Taigi_Engine_CommitContinuous: SwiftProtobuf.Message, Swif
     if lhs._hanji != rhs._hanji {return false}
     if lhs.script != rhs.script {return false}
     if lhs.roman != rhs.roman {return false}
+    if lhs._listingToken != rhs._listingToken {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2886,6 +2993,41 @@ nonisolated extension Taigi_Engine_TpsManualConvert: SwiftProtobuf.Message, Swif
   }
 }
 
+nonisolated extension Taigi_Engine_EditBoundaryBeforeSuffix: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EditBoundaryBeforeSuffix"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}suffix\0\u{1}remove\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.suffix) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.remove) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.suffix.isEmpty {
+      try visitor.visitSingularStringField(value: self.suffix, fieldNumber: 1)
+    }
+    if self.remove != false {
+      try visitor.visitSingularBoolField(value: self.remove, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Taigi_Engine_EditBoundaryBeforeSuffix, rhs: Taigi_Engine_EditBoundaryBeforeSuffix) -> Bool {
+    if lhs.suffix != rhs.suffix {return false}
+    if lhs.remove != rhs.remove {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Taigi_Engine_MoveCaret: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MoveCaret"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}direction\0")
@@ -3061,7 +3203,7 @@ nonisolated extension Taigi_Engine_ComposingResponse: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Taigi_Engine_ComposingResponse.protoMessageName + ".Preedit"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}raw_input\0\u{3}display_text\0\u{3}caret_utf16\0\u{b}opens_with_hyphen\0\u{c}\u{4}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}raw_input\0\u{3}display_text\0\u{3}caret_utf16\0\u{4}\u{2}raw_caret\0\u{b}opens_with_hyphen\0\u{c}\u{4}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3072,6 +3214,7 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
       case 1: try { try decoder.decodeSingularStringField(value: &self.rawInput) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.displayText) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.caretUtf16) }()
+      case 5: try { try decoder.decodeSingularUInt32Field(value: &self.rawCaret) }()
       default: break
       }
     }
@@ -3087,6 +3230,9 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
     if self.caretUtf16 != 0 {
       try visitor.visitSingularUInt32Field(value: self.caretUtf16, fieldNumber: 3)
     }
+    if self.rawCaret != 0 {
+      try visitor.visitSingularUInt32Field(value: self.rawCaret, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3094,6 +3240,7 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
     if lhs.rawInput != rhs.rawInput {return false}
     if lhs.displayText != rhs.displayText {return false}
     if lhs.caretUtf16 != rhs.caretUtf16 {return false}
+    if lhs.rawCaret != rhs.rawCaret {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3101,7 +3248,7 @@ nonisolated extension Taigi_Engine_ComposingResponse.Preedit: SwiftProtobuf.Mess
 
 nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ContinuousResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidates\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}candidates\0\u{3}listing_token\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3110,6 +3257,7 @@ nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, Sw
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.candidates) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.listingToken) }()
       default: break
       }
     }
@@ -3119,11 +3267,15 @@ nonisolated extension Taigi_Engine_ContinuousResponse: SwiftProtobuf.Message, Sw
     if !self.candidates.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.candidates, fieldNumber: 1)
     }
+    if self.listingToken != 0 {
+      try visitor.visitSingularUInt64Field(value: self.listingToken, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Taigi_Engine_ContinuousResponse, rhs: Taigi_Engine_ContinuousResponse) -> Bool {
     if lhs.candidates != rhs.candidates {return false}
+    if lhs.listingToken != rhs.listingToken {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

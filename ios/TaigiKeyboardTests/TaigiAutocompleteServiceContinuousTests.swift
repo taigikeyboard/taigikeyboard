@@ -419,4 +419,19 @@ final class TaigiAutocompleteServiceContinuousTests: XCTestCase {
         XCTAssertEqual(result.suggestions[0].additionalInfo["isContinuous"], "true")
         XCTAssertEqual(result.suggestions[0].additionalInfo["displayText"], "guá", "slot 0 is the engine's candidate")
     }
+
+    // INVARIANT_COMPOSING_CARET_SCOPED_CANDIDATES (behavioral-invariants.md §67)
+    @MainActor
+    func testAutocomplete_AllNailedEmptyRaw_FetchesReselectionCandidates() async throws {
+        let stub = StubComposing()
+        stub.isComposing = true
+        stub.rawInput = ""
+        stub.composingText = "我"
+        stub.fetchResult = [makeCandidate(consumedSpanEnd: 3, displayText: "我", hanji: "我")]
+        service.setComposingManager(stub)
+
+        let result = try await service.autocomplete(text: "我", in: .current)
+        XCTAssertEqual(result.suggestions.count, 1, "all-nailed empty tail must still fetch reselection candidates")
+        XCTAssertEqual(result.suggestions[0].additionalInfo["displayText"], "我")
+    }
 }

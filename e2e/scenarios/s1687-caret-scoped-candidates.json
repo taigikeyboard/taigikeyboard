@@ -1,0 +1,20 @@
+{
+  "id": "s1687-caret-scoped-candidates",
+  "source": "Issue #1687 / PR #1688 (INVARIANT_COMPOSING_CARET_SCOPED_CANDIDATES): `guabeh` → move caret to `gua|beh` → `|guabeh` (empty candidate list) → back to `gua|beh`, pick 我/guá → `我beh|` → Home to `我|beh` (LastNailedSegment), pick 外/guā → `外beh|`, pick 欲/beh → `外欲`.",
+  "settings": { "romanization": "tl", "continuous_input": true, "output": "hanji" },
+  "steps": [
+    { "type": "text", "value": "guabeh" },
+    { "type": "key", "value": "caret_left" },
+    { "type": "key", "value": "caret_left" },
+    { "type": "key", "value": "caret_left" },
+    { "type": "key", "value": "caret_start" },
+    { "type": "key", "value": "caret_right" },
+    { "type": "key", "value": "caret_right" },
+    { "type": "key", "value": "caret_right" },
+    { "type": "pick", "hanji": "我", "tl": "guá" },
+    { "type": "key", "value": "caret_start" },
+    { "type": "pick", "hanji": "外", "tl": "guā" },
+    { "type": "pick", "hanji": "欲", "tl": "beh" }
+  ],
+  "expect": { "committed": "外欲" }
+}

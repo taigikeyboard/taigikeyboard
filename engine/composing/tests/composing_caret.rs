@@ -48,14 +48,14 @@ fn caret_of(engine: &Engine) -> usize {
 }
 
 #[test]
-fn move_caret_steps_one_char_emits_only_update_preedit() {
+fn move_caret_steps_one_char_emits_update_preedit_and_refresh_candidates() {
     // trace: "ka2" → display "ká" (k, á). Start puts the caret at 3 (end);
     // the display caret is the end, 2 units.
     let mut engine = start("ka2");
 
     // ← : caret 3 → 2 (before the digit). Display: k→1, a matches á→2; 2.
     let resp = move_caret(&mut engine, CaretDirection::Left);
-    assert_eq!(kinds(&resp), vec!["UpdatePreedit"]);
+    assert_eq!(kinds(&resp), vec!["UpdatePreedit", "RefreshCandidates"]);
     assert!(resp.is_composing);
     assert_eq!(caret_of(&engine), 2);
     let p = preedit(&resp);
@@ -64,6 +64,7 @@ fn move_caret_steps_one_char_emits_only_update_preedit() {
         ("ka2", "k\u{e1}")
     );
     assert_eq!(p.caret_utf16, 2);
+    assert_eq!(p.raw_caret, 2);
     let Some(Kind::UpdatePreedit(update)) = resp.effect[0].kind.as_ref() else {
         panic!("UpdatePreedit");
     };
@@ -73,14 +74,12 @@ fn move_caret_steps_one_char_emits_only_update_preedit() {
     );
 
     // ← ← : 2 → 1 (between k and a, display 1) → 0 (display 0).
-    assert_eq!(
-        preedit(&move_caret(&mut engine, CaretDirection::Left)).caret_utf16,
-        1
-    );
-    assert_eq!(
-        preedit(&move_caret(&mut engine, CaretDirection::Left)).caret_utf16,
-        0
-    );
+    let left_one = move_caret(&mut engine, CaretDirection::Left);
+    assert_eq!(preedit(&left_one).caret_utf16, 1);
+    assert_eq!(preedit(&left_one).raw_caret, 1);
+    let left_zero = move_caret(&mut engine, CaretDirection::Left);
+    assert_eq!(preedit(&left_zero).caret_utf16, 0);
+    assert_eq!(preedit(&left_zero).raw_caret, 0);
     assert_eq!(caret_of(&engine), 0);
 
     // ← at the start: nothing moves, no effect.
@@ -96,12 +95,13 @@ fn move_caret_steps_one_char_emits_only_update_preedit() {
     let resp = move_caret(&mut engine, CaretDirection::Right);
     assert!(resp.effect.is_empty());
     assert_eq!(preedit(&resp).caret_utf16, 2);
+    assert_eq!(preedit(&resp).raw_caret, 3);
 }
 
 #[test]
 fn move_caret_jumps_to_the_start_and_end_of_the_tail() {
     // trace: "ka2" → display "ká", caret 3 (end, display 2). End at the end:
-    // no move, no effect. Start → 0 (display 0), one UpdatePreedit; Start
+    // no move, no effect. Start → 0 (display 0), UpdatePreedit + RefreshCandidates; Start
     // again → no effect. End → 3; the folded tone digit draws it at 2.
     let mut engine = start("ka2");
     let resp = move_caret(&mut engine, CaretDirection::End);
@@ -109,9 +109,10 @@ fn move_caret_jumps_to_the_start_and_end_of_the_tail() {
     assert_eq!(caret_of(&engine), 3);
 
     let resp = move_caret(&mut engine, CaretDirection::Start);
-    assert_eq!(kinds(&resp), vec!["UpdatePreedit"]);
+    assert_eq!(kinds(&resp), vec!["UpdatePreedit", "RefreshCandidates"]);
     assert_eq!(caret_of(&engine), 0);
     assert_eq!(preedit(&resp).caret_utf16, 0);
+    assert_eq!(preedit(&resp).raw_caret, 0);
     assert!(move_caret(&mut engine, CaretDirection::Start)
         .effect
         .is_empty());
@@ -121,9 +122,10 @@ fn move_caret_jumps_to_the_start_and_end_of_the_tail() {
     move_caret(&mut engine, CaretDirection::Left);
     assert_eq!(caret_of(&engine), 2);
     let resp = move_caret(&mut engine, CaretDirection::End);
-    assert_eq!(kinds(&resp), vec!["UpdatePreedit"]);
+    assert_eq!(kinds(&resp), vec!["UpdatePreedit", "RefreshCandidates"]);
     assert_eq!(caret_of(&engine), 3);
     assert_eq!(preedit(&resp).caret_utf16, 2);
+    assert_eq!(preedit(&resp).raw_caret, 3);
 }
 
 #[test]
@@ -249,6 +251,7 @@ fn continuous_resets_the_caret_on_nail_and_never_enters_a_segment() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tsu".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -260,34 +263,43 @@ fn continuous_resets_the_caret_on_nail_and_never_enters_a_segment() {
     assert_eq!(p.caret_utf16, 5);
     assert_eq!(caret_of(&engine), 1);
 
-    // ← puts the caret before the a (display 4, after "tsu "); ← again does
-    // not enter the nailed segment.
+    // ← puts the caret before the a (display 4, after "tsu ").
     assert_eq!(
         preedit(&move_caret(&mut engine, CaretDirection::Left)).caret_utf16,
         4
     );
-    let resp = move_caret(&mut engine, CaretDirection::Left);
-    assert!(resp.effect.is_empty());
     assert_eq!(caret_of(&engine), 0);
 
-    // Backspace with the caret at 0 and a pending char after it: no-op,
-    // no unnail.
-    let resp = engine.apply(Intent::DeleteBackward, &config_tl());
+    // Start at 0 with a nailed segment stays an edge (never un-nails).
+    let resp = move_caret(&mut engine, CaretDirection::Start);
     assert!(resp.effect.is_empty());
     assert!(matches!(
         engine.snapshot_state().phase,
         Phase::Continuous { ref raw, caret: 0, ref nailed, .. } if raw == "a" && nailed.len() == 1
     ));
 
-    // → then backspace empties the pending tail (still Continuous, as
-    // before this round); the next backspace unnails "tsu" — its raw text comes
-    // back as the tail with the caret at its end. One segment popped leaves
-    // none, so NextWord is cleared rather than re-pointed.
-    move_caret(&mut engine, CaretDirection::Right);
-    let resp = engine.apply(Intent::DeleteBackward, &config_tl());
-    assert_eq!(kinds(&resp), vec!["UpdatePreedit", "RefreshCandidates"]);
-    assert_eq!(preedit(&resp).raw_input, "");
-    assert_eq!(caret_of(&engine), 0);
+    // ← at 0 with a nailed segment un-nails it with UnnailedCaret::AfterIt,
+    // keeping "a" after the caret ("tsu|a").
+    let mut left_unnail = engine.clone();
+    let resp = move_caret(&mut left_unnail, CaretDirection::Left);
+    assert_eq!(
+        kinds(&resp),
+        vec![
+            "NextWordClearForNewComposing",
+            "UpdatePreedit",
+            "RefreshCandidates"
+        ]
+    );
+    assert_eq!(preedit(&resp).raw_input, "tsua");
+    assert_eq!(preedit(&resp).raw_caret, 3);
+    assert_eq!(caret_of(&left_unnail), 3);
+    assert!(matches!(
+        left_unnail.snapshot_state().phase,
+        Phase::Continuous { ref nailed, .. } if nailed.is_empty()
+    ));
+
+    // Backspace at 0 with a nailed segment also un-nails it keeping "a" after
+    // the caret ("tsu|a").
     let resp = engine.apply(Intent::DeleteBackward, &config_tl());
     assert_eq!(
         kinds(&resp),
@@ -297,8 +309,13 @@ fn continuous_resets_the_caret_on_nail_and_never_enters_a_segment() {
             "RefreshCandidates"
         ]
     );
-    assert_eq!(preedit(&resp).raw_input, "tsu");
+    assert_eq!(preedit(&resp).raw_input, "tsua");
+    assert_eq!(preedit(&resp).raw_caret, 3);
     assert_eq!(caret_of(&engine), 3);
+    assert!(matches!(
+        engine.snapshot_state().phase,
+        Phase::Continuous { ref nailed, .. } if nailed.is_empty()
+    ));
 }
 
 #[test]
@@ -329,6 +346,7 @@ fn continuous_mid_tail_append_keeps_the_nailed_prefix_and_projects_the_caret() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tsu".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -377,6 +395,7 @@ fn hanji_first_prefix_has_no_space_before_the_tail() {
             syllable_count: 1,
             script: Some(CommitScript::Lead),
             roman: "tsu".to_string(),
+            listing_token: None,
         },
         &config,
     );
@@ -414,6 +433,7 @@ fn hanji_first_mixed_han_lo_prefix_projects_caret_past_the_boundary_space() {
             syllable_count: 2,
             script: Some(CommitScript::Lead),
             roman: "siánn-mih".to_string(),
+            listing_token: None,
         },
         &config,
     );
@@ -447,13 +467,15 @@ fn start_stops_at_the_tail_after_a_nailed_segment() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "tsu".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
     let resp = move_caret(&mut engine, CaretDirection::Start);
-    assert_eq!(kinds(&resp), vec!["UpdatePreedit"]);
+    assert_eq!(kinds(&resp), vec!["UpdatePreedit", "RefreshCandidates"]);
     assert_eq!(caret_of(&engine), 0);
     assert_eq!(preedit(&resp).caret_utf16, 4);
+    assert_eq!(preedit(&resp).raw_caret, 0);
     let resp = move_caret(&mut engine, CaretDirection::Start);
     assert!(resp.effect.is_empty());
     assert_eq!(preedit(&resp).display_text, "tsu a");
@@ -461,6 +483,7 @@ fn start_stops_at_the_tail_after_a_nailed_segment() {
     let resp = move_caret(&mut engine, CaretDirection::End);
     assert_eq!(caret_of(&engine), 1);
     assert_eq!(preedit(&resp).caret_utf16, 5);
+    assert_eq!(preedit(&resp).raw_caret, 1);
 }
 
 #[test]
@@ -505,7 +528,10 @@ fn move_caret_on_the_wire_decodes_left_right_and_treats_unspecified_as_a_no_op()
         assert!(resp.is_composing);
         assert_eq!(caret_of(&engine), 2);
     }
-    assert_eq!(kinds(&apply(&mut engine, right)), vec!["UpdatePreedit"]);
+    assert_eq!(
+        kinds(&apply(&mut engine, right)),
+        vec!["UpdatePreedit", "RefreshCandidates"]
+    );
     assert_eq!(caret_of(&engine), 3);
 }
 
@@ -532,6 +558,7 @@ fn backspace_across_mixed_boundary_restores_the_raw_pick() {
             syllable_count: 2,
             script: Some(CommitScript::Lead),
             roman: "siánn-mih".to_string(),
+            listing_token: None,
         },
         &config,
     );

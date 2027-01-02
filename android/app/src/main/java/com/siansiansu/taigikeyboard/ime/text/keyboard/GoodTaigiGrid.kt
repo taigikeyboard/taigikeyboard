@@ -68,6 +68,35 @@ internal fun showsGoodTaigiGrid(
     isSplit: Boolean,
 ): Boolean = config.startsWith("1") && !isSplit && mode == KeyboardMode.CHARACTERS && inputMode != "english"
 
+internal data class GoodTaigiHistoryEntry(
+    val before: String,
+    val after: String,
+    val wasComposing: Boolean,
+)
+
+internal fun restoreQuickStroke(
+    stroke: GoodTaigiStroke.Builder,
+    prior: GoodTaigiHistoryEntry?,
+): GoodTaigiStroke.Builder =
+    stroke
+        .clone()
+        .setRaw(prior?.before.orEmpty())
+        .setComposing(prior?.wasComposing == true)
+
+internal inline fun applyCaretDragSteps(
+    delta: Int,
+    moveStep: (right: Boolean) -> Boolean,
+    requestRefresh: () -> Unit,
+) {
+    if (delta == 0) return
+    val right = delta > 0
+    var needsRefresh = false
+    repeat(kotlin.math.abs(delta)) {
+        if (moveStep(right)) needsRefresh = true
+    }
+    if (needsRefresh) requestRefresh()
+}
+
 /**
  * The English and symbol rows shown while the grid is selected: with a key back to it before Return. In English it takes
  * the room of the emoji key, which a hold of Return still opens; on the symbol pages that of 文/A, which the grid has
@@ -128,6 +157,7 @@ internal fun GoodTaigiGrid(
 ) {
     val service = ime.taigikeyboard
     val raw by composer.rawInput.collectAsState()
+    val isComposing by composer.isComposing.collectAsState()
     val mode = appearance.inputMode
     val minimumStep = with(LocalDensity.current) { MINIMUM_STEP.toPx() }
     val trail = rememberTrail(config)
@@ -141,8 +171,8 @@ internal fun GoodTaigiGrid(
     val settings = remember(config) { GridSettings(config) }
     val letterCase = LetterCase.from(appearance.caps, appearance.capsLock)
     val isNasalMarkerUppercase = appearance.isNasalMarkerUppercaseEnabled
-    val request = remember(settings, raw, mode, left, isFullWidth, letterCase, isNasalMarkerUppercase) {
-        settings.request(mode, raw, isFullWidth, left, letterCase, isNasalMarkerUppercase)
+    val request = remember(settings, raw, isComposing, mode, left, isFullWidth, letterCase, isNasalMarkerUppercase) {
+        settings.request(mode, raw, isFullWidth, left, letterCase, isNasalMarkerUppercase, composing = isComposing)
     }
     val gridHeight = goodTaigiGridHeight(rowCount, dimensions)
 
@@ -561,7 +591,7 @@ private class GridSession(
     private val service = ime.taigikeyboard
     private val manager get() = service.textInputManager
     private val raw get() = manager.getComposingManager()?.getRawInput().orEmpty()
-    private val history = mutableListOf<Pair<String, String>>()
+    private val history = mutableListOf<GoodTaigiHistoryEntry>()
     private val tracker = GoodTaigiTouchTracker(minimumStep)
     private var stroke: GoodTaigiStroke.Builder? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -576,7 +606,6 @@ private class GridSession(
     private var hasRepeatedDelete = false
     private var pageTurn: Runnable? = null
     private var edge = 0
-    private var caretMoved = false
     var choosing by mutableStateOf(false)
     var focused by mutableStateOf(0)
 
@@ -715,10 +744,15 @@ private class GridSession(
                 moved = 0
                 startX = touch.startX
                 startY = touch.startY
-                stroke = request.toBuilder().setKey(i).setRaw(raw)
+                stroke =
+                    request
+                        .toBuilder()
+                        .setKey(i)
+                        .setRaw(raw)
+                        .setComposing(manager.getComposingManager()?.isComposing() == true)
                 if (secondMark) {
                     stroke?.setPrevious(if (i == 5) "@double" else "@mark")
-                } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < (if (i == 17) 320 else 380) && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
+                } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < (if (i == 17) 320 else 380) && (history.lastOrNull()?.after == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 hasRepeatedDelete = false
@@ -743,16 +777,16 @@ private class GridSession(
         }
         val s = stroke ?: return
         s.addSamples(touches, w, h)
-        val input = if (s.previous == "@quick") s.clone().setRaw(history.lastOrNull()?.first.orEmpty()) else s
+        val input = if (s.previous == "@quick") restoreQuickStroke(s, history.lastOrNull()) else s
         if (phase == Phase.ENDED && (s.key == TONE_KEY || s.key == SHORTCUT_KEY)) {
             // The second of two taps still means the text before the first, which may be composed by now.
-            if (raw.isEmpty()) {
+            if (!s.composing && raw.isEmpty()) {
                 committed = service.currentInputConnection
                     ?.getTextBeforeCursor(COMMITTED_LOOKBEHIND, 0)
                     ?.toString()
                     .orEmpty()
             }
-            if (input.raw.isEmpty()) input.setCommitted(committed)
+            if (!input.composing && input.raw.isEmpty()) input.setCommitted(committed)
         }
         val result = RustEngineBridge.goodTaigi(input.build())
         if (result == null) {
@@ -799,11 +833,15 @@ private class GridSession(
             if (delta != 0) {
                 emptyPair = null
                 history.clear()
-                caretMoved = true
                 endpoint = ""
                 val ic = service.currentInputConnection
-                if (manager.getComposingManager()?.isComposing() == true && ic != null) {
-                    repeat(kotlin.math.abs(delta)) { manager.getComposingManager()?.moveCaret(ic, delta > 0) }
+                val composer = manager.getComposingManager()
+                if (composer?.isComposing() == true && ic != null) {
+                    applyCaretDragSteps(
+                        delta = delta,
+                        moveStep = { right -> composer.moveCaret(ic, right) },
+                        requestRefresh = { manager.requestTaigiCandidateRefresh() },
+                    )
                 } else if (ime.tryBeginCursorSwipe()) {
                     ime.moveCursor(delta)
                 }
@@ -842,17 +880,15 @@ private class GridSession(
     ) {
         val ic = service.currentInputConnection ?: return
         val composer = manager.getComposingManager() ?: return
-        if (caretMoved) repeat(raw.codePointCount(0, raw.length)) { composer.moveCaret(ic, true) }
-        caretMoved = false
-        val steps = suffix.codePointCount(0, suffix.length)
-        repeat(steps) { composer.moveCaret(ic, false) }
-        if (remove) composer.deleteBackward(ic) else composer.appendHyphen(ic)
-        repeat(steps) { composer.moveCaret(ic, true) }
-        manager.requestTaigiCandidateRefresh()
+        if (composer.editBoundaryBeforeSuffix(suffix, remove, ic)) {
+            manager.requestTaigiCandidateRefresh()
+        }
     }
 
     private fun undo() {
-        val (before, after) = history.removeLastOrNull() ?: return
+        val entry = history.removeLastOrNull() ?: return
+        val before = entry.before
+        val after = entry.after
         if (after != raw) return
         if (!after.startsWith(before)) {
             val index = before.commonPrefixWith(after).length
@@ -886,7 +922,7 @@ private class GridSession(
 
     private fun punctuation(mark: String) {
         val bar = service.smartbarManager
-        if (raw.isNotEmpty()) {
+        if (manager.getComposingManager()?.isComposing() == true) {
             val words = manager.settledSuggestions()
             val index = punctuationChoice(words, bar.gridChoice, service.prefs.isHanjiFirst)
             words.getOrNull(index)?.let { bar.onTaigiCandidateClicked(it, index) }
@@ -920,21 +956,21 @@ private class GridSession(
         emptyPair = null
         if (pair != null && result.action == "delete" && raw.isEmpty() && pair == pairContext() && pair.connection.deleteSurroundingText(1, 1)) return
         endpoint = ""
-        if (history.lastOrNull()?.let { it.second != raw } == true) {
+        if (history.lastOrNull()?.let { it.after != raw } == true) {
             history.clear()
         }
         if (result.replace) undo()
         if (result.action != "split" &&
             result.action != "delete" &&
-            history.lastOrNull()?.let { !it.second.startsWith(it.first) } == true
+            history.lastOrNull()?.let { !it.after.startsWith(it.before) } == true
         ) {
             history.clear()
         }
         val before = raw
+        val wasComposing = manager.getComposingManager()?.isComposing() == true
 
         fun press(code: Int) = ime.dispatchKeyPress(KeyData(code))
         val bar = service.smartbarManager
-        if (before.isEmpty()) caretMoved = false
         when (result.action) {
             "abc" -> manager.showLetters("english")
             "numbers" -> press(KeyCode.VIEW_SYMBOLS)
@@ -944,7 +980,7 @@ private class GridSession(
                 val suffix = result.tokensList.firstOrNull()
                 if (!suffix.isNullOrEmpty() && before.endsWith(suffix)) {
                     editBoundary(suffix, false)
-                    if (raw != before) history.add(before to raw)
+                    if (raw != before) history.add(GoodTaigiHistoryEntry(before, raw, wasComposing))
                 }
                 endpoint = result.endpoint
                 repeatRaw = if (endpoint == "@again") raw else ""
@@ -990,7 +1026,7 @@ private class GridSession(
             "enter" -> {
                 val words = manager.settledSuggestions()
                 val choice = bar.gridChoice
-                if (raw.isNotEmpty() && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
+                if (manager.getComposingManager()?.isComposing() == true && choice in words.indices) bar.onTaigiCandidateClicked(words[choice], choice) else press(KeyCode.ENTER)
             }
             "punctuation" -> punctuation(result.preview)
             else -> {
@@ -1020,9 +1056,9 @@ private class GridSession(
                     // As after Space: the word is learned, but no next-word row follows.
                     bar.clearCandidates()
                     history.clear()
-                } else if (!caretMoved && raw != before && raw.startsWith(before)) {
+                } else if (manager.getComposingManager()?.isCaretAtEnd == true && raw != before && raw.startsWith(before)) {
                     if (history.size >= 64) history.removeAt(0)
-                    history.add(before to raw)
+                    history.add(GoodTaigiHistoryEntry(before, raw, wasComposing))
                     endpoint = result.endpoint
                 }
             }

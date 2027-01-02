@@ -40,8 +40,11 @@ class TaigiAutocompleteService(
         private const val TAG = "TaigiAutocompleteService"
     }
 
-    suspend fun autocomplete(rawInput: String): List<TaigiWord> {
-        if (rawInput.isEmpty()) {
+    suspend fun autocomplete(
+        rawInput: String,
+        isComposing: Boolean = rawInput.isNotEmpty(),
+    ): List<TaigiWord> {
+        if (!isComposing && rawInput.isEmpty()) {
             return emptyList()
         }
 
@@ -164,13 +167,16 @@ private fun continuousWord(
     )
 
 private fun continuousSidechannels(candidate: ContinuousCandidate): Map<String, String> =
-    mapOf(
-        TaigiWord.MetadataKeys.IS_CONTINUOUS to "true",
-        TaigiWord.MetadataKeys.CONSUMED_BYTES to candidate.consumedSpanEnd.toString(),
-        TaigiWord.MetadataKeys.SYLLABLE_COUNT to candidate.syllableCount.toString(),
-        TaigiWord.MetadataKeys.DISPLAY_TEXT to candidate.displayText,
+    buildMap {
+        put(TaigiWord.MetadataKeys.IS_CONTINUOUS, "true")
+        put(TaigiWord.MetadataKeys.CONSUMED_BYTES, candidate.consumedSpanEnd.toString())
+        put(TaigiWord.MetadataKeys.SYLLABLE_COUNT, candidate.syllableCount.toString())
+        put(TaigiWord.MetadataKeys.DISPLAY_TEXT, candidate.displayText)
         // R2: canonical TL identity → round-trips to
         // commitContinuous(associationTl) for the NextWord write.
-        TaigiWord.MetadataKeys.CANONICAL_TL to candidate.canonicalTl,
-        TaigiWord.MetadataKeys.TPS_TEXT to candidate.tpsText,
-    )
+        put(TaigiWord.MetadataKeys.CANONICAL_TL, candidate.canonicalTl)
+        put(TaigiWord.MetadataKeys.TPS_TEXT, candidate.tpsText)
+        candidate.listingToken?.let { token ->
+            put(TaigiWord.MetadataKeys.LISTING_TOKEN, token.toString())
+        }
+    }

@@ -114,6 +114,7 @@ def engine_launcher(prefix: Path) -> str:
         f"work=$(cat {shlex.quote(str(CURRENT_WORK))})\n"
         'IBUS_ADDRESS=$(ibus address) XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" \\\n'
         f"    TAIGIKEYBOARD_DATA_DIR={shlex.quote(str(prefix / 'share' / 'taigikeyboard'))} \\\n"
+        f"    TAIGIKEYBOARD_POPUP={shlex.quote(str(prefix / 'bin' / 'taigikeyboard-popup'))} \\\n"
         f"    exec {shlex.quote(str(prefix / 'libexec' / 'ibus-engine-taigikeyboard'))} --ibus\n"
     )
 
@@ -303,7 +304,13 @@ class DesktopSession(Session):
         self.keys_sent += len(text)
 
     def send_key(self, name: str) -> None:
-        self.type(f"key {name}")
+        mapped = {
+            "caret_left": "chord ctrl+left",
+            "caret_right": "chord ctrl+right",
+            "caret_start": "key home",
+            "caret_end": "key end",
+        }.get(name)
+        self.type(mapped if mapped is not None else f"key {name}")
         self.keys_sent += 1
 
     def checkpoint(self, step_index: int) -> None:

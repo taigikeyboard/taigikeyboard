@@ -64,22 +64,137 @@ final class ComposingManagerTests: XCTestCase {
         manager.startComposing(with: "ka")
         spy.effects.removeAll()
         XCTAssertTrue(manager.moveCaret(.left))
-        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1)])
+        XCTAssertEqual(spy.effects, [.updatePreedit("ka", caret: 1), .refreshCandidates])
+        XCTAssertEqual(manager.rawCaretBytes, 1)
+        XCTAssertFalse(manager.isCaretAtEnd)
         manager.appendCharacter("h")
         XCTAssertEqual(manager.rawInput, "kha")
+        XCTAssertEqual(manager.rawCaretBytes, 2)
+        XCTAssertFalse(manager.isCaretAtEnd)
         manager.deleteBackward()
         XCTAssertEqual(manager.rawInput, "ka")
+        XCTAssertEqual(manager.rawCaretBytes, 1)
     }
 
     func testEditBeforeSuffix_splitsATonedPreeditAndUndoesIt() {
         manager.startComposing(with: "tho2ang5")
-        manager.editBeforeSuffix("ang5") { manager.appendHyphen() }
+        spy.effects.removeAll()
+        XCTAssertTrue(manager.editBoundaryBeforeSuffix("ang5", remove: false))
         XCTAssertEqual(manager.rawInput, "tho2-ang5")
+        XCTAssertTrue(manager.isCaretAtEnd)
+        XCTAssertEqual(spy.effects, [.updatePreedit(manager.composingText), .refreshCandidates])
+
         manager.appendCharacter("a")
         XCTAssertEqual(manager.rawInput, "tho2-ang5a", "the caret is back at the end")
         manager.deleteBackward()
-        manager.editBeforeSuffix("ang5") { manager.deleteBackward() }
+        spy.effects.removeAll()
+
+        XCTAssertTrue(manager.editBoundaryBeforeSuffix("ang5", remove: true))
         XCTAssertEqual(manager.rawInput, "tho2ang5")
+        XCTAssertTrue(manager.isCaretAtEnd)
+        XCTAssertEqual(spy.effects, [.updatePreedit(manager.composingText), .refreshCandidates])
+    }
+
+    // INVARIANT_COMPOSING_CARET_SCOPED_CANDIDATES (behavioral-invariants.md §67)
+    func testMoveCaret_leftAtZeroWithNailedSegment_unnailsForwardsNextWordContextAndSyncsCaret() {
+        RustEngineBridge.install()
+        var context = Taigi_Engine_NextWordContext()
+        context.generation = 910_000 + Self.generationSeed
+        context.nowMs = 1_000_000
+        var contextReads = 0
+        manager.nextWordContext = {
+            contextReads += 1
+            return context
+        }
+
+        manager.startComposing(with: "guabeh")
+        let guaPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "guá",
+            canonicalText: "我",
+            associationTl: "guá",
+            hanji: "我",
+            consumedBytes: UInt32("gua".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(manager.commitContinuous(guaPick), .nailed)
+        XCTAssertEqual(manager.rawInput, "beh")
+        XCTAssertTrue(manager.isCaretAtEnd)
+
+        XCTAssertTrue(manager.moveCaret(.start))
+        XCTAssertEqual(manager.rawCaretBytes, 0)
+        XCTAssertFalse(manager.isCaretAtEnd)
+
+        spy.effects.removeAll()
+        let readsBeforeUnnail = contextReads
+        XCTAssertTrue(manager.moveCaret(.left))
+        XCTAssertGreaterThan(contextReads, readsBeforeUnnail, "moveCaret must forward nextWordContext for un-nail")
+        XCTAssertEqual(manager.rawInput, "guabeh")
+        XCTAssertEqual(manager.rawCaretBytes, 3)
+        XCTAssertFalse(manager.isCaretAtEnd)
+        XCTAssertTrue(spy.effects.contains(.refreshCandidates))
+        XCTAssertTrue(spy.effects.contains { effect in
+            if case .nextWordDecided = effect {
+                return true
+            }
+            return false
+        })
+    }
+
+    // INVARIANT_COMPOSING_CARET_SCOPED_CANDIDATES (behavioral-invariants.md §67)
+    func testCommitContinuous_staleListingTokenAfterCaretMove_isIgnored() throws {
+        RustEngineBridge.install()
+        manager.startComposing(with: "guabeh")
+        let guaPick = RustEngineBridge.ContinuousPick(
+            script: .lead,
+            roman: "guá",
+            canonicalText: "我",
+            associationTl: "guá",
+            hanji: "我",
+            consumedBytes: UInt32("gua".utf8.count),
+            syllableCount: 1,
+        )
+        XCTAssertEqual(manager.commitContinuous(guaPick), .nailed)
+        XCTAssertEqual(manager.rawInput, "beh")
+
+        let tailCandidates = manager.fetchContinuousCandidates()
+        let beh = try XCTUnwrap(tailCandidates.first { $0.hanji == "欲" && $0.consumedSpanEnd == 3 })
+        let suggestion = try XCTUnwrap(TaigiAutocompleteService().buildContinuousSuggestions(from: [beh]).first)
+        let stalePick = try XCTUnwrap(ActionHandler.continuousPick(for: suggestion))
+        XCTAssertNotNil(stalePick.listingToken)
+
+        XCTAssertTrue(manager.moveCaret(.start))
+        XCTAssertEqual(manager.rawCaretBytes, 0)
+        spy.effects.removeAll()
+
+        XCTAssertEqual(manager.commitContinuous(stalePick), .ignored)
+        XCTAssertTrue(spy.effects.isEmpty)
+        XCTAssertEqual(manager.composingText, "我beh")
+        XCTAssertEqual(manager.rawInput, "beh")
+        XCTAssertEqual(manager.rawCaretBytes, 0)
+    }
+
+    // INVARIANT_COMPOSING_CARET_SCOPED_CANDIDATES (behavioral-invariants.md §67)
+    func testMoveCaret_multiStepCoalescesRefreshCandidates() {
+        manager.startComposing(with: "taigi")
+        spy.effects.removeAll()
+
+        XCTAssertTrue(manager.moveCaret(.left, steps: 3))
+        let preeditCount = spy.effects.filter {
+            if case .updatePreedit = $0 {
+                return true
+            }
+            return false
+        }.count
+        let refreshCount = spy.effects.filter { $0 == .refreshCandidates }.count
+        XCTAssertEqual(preeditCount, 3)
+        XCTAssertEqual(refreshCount, 1)
+        XCTAssertEqual(manager.rawCaretBytes, 2)
+
+        XCTAssertTrue(manager.moveCaret(.start))
+        spy.effects.removeAll()
+        XCTAssertFalse(manager.moveCaret(.left, steps: 2))
+        XCTAssertEqual(spy.effects.filter { $0 == .refreshCandidates }.count, 0)
     }
 
     func testMoveCaret_atTheEdges_reportsNoMove() {

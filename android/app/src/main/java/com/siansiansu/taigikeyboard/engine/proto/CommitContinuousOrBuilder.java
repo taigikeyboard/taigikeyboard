@@ -209,4 +209,31 @@ public interface CommitContinuousOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRomanBytes();
+
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   * @return Whether the listingToken field is set.
+   */
+  boolean hasListingToken();
+  /**
+   * <pre>
+   * Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+   * When present, the engine verifies it matches the live `ListingBasis`
+   * (`raw`, `nailed`, `ListingScope`) and ignores the pick
+   * (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+   * direct/synthetic callers.
+   * </pre>
+   *
+   * <code>optional uint64 listing_token = 9;</code>
+   * @return The listingToken.
+   */
+  long getListingToken();
 }

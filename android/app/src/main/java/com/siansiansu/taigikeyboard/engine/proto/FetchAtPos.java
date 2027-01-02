@@ -8,7 +8,12 @@ package com.siansiansu.taigikeyboard.engine.proto;
 /**
  * <pre>
  * v3.5.8 Phase 6 — Pure read: returns the candidate list for the current
- * `Phase::Continuous { raw }` (the whole buffer). The engine builds the
+ * `Phase::Continuous { raw, caret, nailed }`. Outside a TPS Hanji conversion,
+ * the list is scoped to the editing caret: `raw[..caret]` when `caret &gt; 0` or
+ * nothing is nailed (empty list when `caret == 0` and nothing is nailed), or
+ * the last nailed segment's `raw_text` alone when `caret == 0` with segments
+ * nailed (in-composition reselection). Multi-word sentence synthesis stays
+ * available (`ListShape::Sentence`), and the engine builds the
  * `(consumed_span, key)` pairs with `composing::shadow::build_continuous_keys`
  * — one shadow → lattice path for every mode (the hyphen shadow makes
  * `tâi-uân` produce the same `tl:&lt;toneless&gt;` keys as `taiuan`; TPS keys
@@ -209,7 +214,12 @@ public  final class FetchAtPos extends
   /**
    * <pre>
    * v3.5.8 Phase 6 — Pure read: returns the candidate list for the current
-   * `Phase::Continuous { raw }` (the whole buffer). The engine builds the
+   * `Phase::Continuous { raw, caret, nailed }`. Outside a TPS Hanji conversion,
+   * the list is scoped to the editing caret: `raw[..caret]` when `caret &gt; 0` or
+   * nothing is nailed (empty list when `caret == 0` and nothing is nailed), or
+   * the last nailed segment's `raw_text` alone when `caret == 0` with segments
+   * nailed (in-composition reselection). Multi-word sentence synthesis stays
+   * available (`ListShape::Sentence`), and the engine builds the
    * `(consumed_span, key)` pairs with `composing::shadow::build_continuous_keys`
    * — one shadow → lattice path for every mode (the hyphen shadow makes
    * `tâi-uân` produce the same `tl:&lt;toneless&gt;` keys as `taiuan`; TPS keys

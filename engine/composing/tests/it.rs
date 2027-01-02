@@ -8,6 +8,7 @@
 
 mod common;
 
+mod caret_scoped_candidates;
 mod composing_caret;
 mod composing_tps_cycle;
 mod confirm_composition_then_insert;

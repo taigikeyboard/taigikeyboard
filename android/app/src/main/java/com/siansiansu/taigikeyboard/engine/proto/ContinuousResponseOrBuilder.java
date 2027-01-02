@@ -23,4 +23,17 @@ public interface ContinuousResponseOrBuilder extends
    * <code>repeated .taigi.engine.CandidateMessage candidates = 1;</code>
    */
   int getCandidatesCount();
+
+  /**
+   * <pre>
+   * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+   * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+   * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+   * before async refresh publishes) are rejected.
+   * </pre>
+   *
+   * <code>uint64 listing_token = 2;</code>
+   * @return The listingToken.
+   */
+  long getListingToken();
 }

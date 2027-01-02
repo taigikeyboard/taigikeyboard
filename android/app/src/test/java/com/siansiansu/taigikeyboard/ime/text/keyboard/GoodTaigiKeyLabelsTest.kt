@@ -4,13 +4,33 @@
 package com.siansiansu.taigikeyboard.ime.text.keyboard
 
 import androidx.compose.ui.geometry.Size
+import com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke
 import com.siansiansu.taigikeyboard.ime.dictionary.TaigiWord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
 class GoodTaigiKeyLabelsTest {
+    @Test
+    fun restoreQuickStroke_preservesPreFirstTapComposingState() {
+        val current = GoodTaigiStroke
+            .newBuilder()
+            .setKey(17)
+            .setPrevious("@quick")
+            .setRaw("lai5")
+            .setComposing(true)
+        val fromIdle = restoreQuickStroke(current, GoodTaigiHistoryEntry(before = "", after = "lai5", wasComposing = false))
+        assertEquals("", fromIdle.raw)
+        assertFalse(fromIdle.composing)
+        assertTrue(current.composing)
+
+        val fromComposing = restoreQuickStroke(current, GoodTaigiHistoryEntry(before = "gua", after = "gualai5", wasComposing = true))
+        assertEquals("gua", fromComposing.raw)
+        assertTrue(fromComposing.composing)
+    }
+
     @Test
     fun punctuationPicksAnEqualSpanHanjiButRespectsExplicitAndRomanChoices() {
         val span = TaigiWord.MetadataKeys.CONSUMED_BYTES

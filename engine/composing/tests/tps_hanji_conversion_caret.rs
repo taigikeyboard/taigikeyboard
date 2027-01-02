@@ -353,15 +353,16 @@ fn start_and_end_jump_over_the_words_and_never_reopen() {
     assert_eq!(display(&response), "是詩");
 }
 
-// Without the switch, and on a romanization buffer with it, the start of the
-// tail stays an edge (MoveCaret's contract): nothing re-opens.
+// Without the conversion switch (and on a romanization buffer with it), Start
+// stays an edge (never un-nails), while Left from 0 un-nails with
+// `UnnailedCaret::AfterIt` (keeping the remaining suffix after the caret).
 #[test]
-fn without_a_converted_tps_tail_the_start_stays_an_edge() {
+fn without_a_converted_tps_tail_start_stays_an_edge_and_left_unnails_after_it() {
     let _lock = engine_install_lock();
     install_fixture_with(&[]);
-    for (config, raw, picked) in [
-        (config("tps"), "ㄒㄧˋㄒㄧ ", 8),
-        (config_converting("tl"), "sisi", 2),
+    for (config, raw, picked, suffix) in [
+        (config("tps"), "ㄒㄧˋㄒㄧ ", 8, "ㄒㄧ "),
+        (config_converting("tl"), "sisi", 2, "si"),
     ] {
         let mut engine = Engine::new();
         engine.apply(Intent::Start { text: raw.into() }, &config);
@@ -369,9 +370,28 @@ fn without_a_converted_tps_tail_the_start_stays_an_edge() {
         while raw_caret(&engine) > 0 {
             step(&mut engine, CaretDirection::Left, &config);
         }
-        let response = step(&mut engine, CaretDirection::Left, &config);
-        assert!(response.effect.is_empty(), "{raw:?}");
+        let start_response = step(&mut engine, CaretDirection::Start, &config);
+        assert!(start_response.effect.is_empty(), "{raw:?}");
         assert_eq!(nailed(&engine).len(), 1, "{raw:?}");
+
+        let left_response = step(&mut engine, CaretDirection::Left, &config);
+        assert_eq!(
+            effect_kinds(&left_response.effect),
+            vec![
+                "NextWordClearForNewComposing",
+                "UpdatePreedit",
+                "RefreshCandidates"
+            ],
+            "{raw:?}"
+        );
+        assert_eq!(nailed(&engine).len(), 0, "{raw:?}");
+        assert_eq!(raw_input(&left_response), raw, "{raw:?}");
+        assert_eq!(raw_caret(&engine), picked, "{raw:?}");
+        assert_eq!(
+            &raw_input(&left_response)[raw_caret(&engine)..],
+            suffix,
+            "{raw:?}"
+        );
     }
 }
 

@@ -64,6 +64,7 @@ fn commit_continuous_payload(
         hanji: Some(hanji.to_owned()),
         consumed_bytes,
         syllable_count,
+        listing_token: None,
     }
 }
 

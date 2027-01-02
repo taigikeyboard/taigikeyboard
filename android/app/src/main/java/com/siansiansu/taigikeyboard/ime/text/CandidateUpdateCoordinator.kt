@@ -151,8 +151,8 @@ class CandidateUpdateCoordinator(
 
     private suspend fun fetchTaigiCandidates(fetchContext: FetchContext) {
         val rawInput = fetchContext.rawInput
-        if (rawInput.isNullOrEmpty()) {
-            logger.debug(TAG) { "[CANDIDATES] rawInput=${if (rawInput == null) "null" else "empty"}, clearCandidates" }
+        if (rawInput == null) {
+            logger.debug(TAG) { "[CANDIDATES] rawInput=null, clearCandidates" }
             publishIfCurrent(fetchContext) { smartbarManager.clearCandidates() }
             return
         }
@@ -174,7 +174,7 @@ class CandidateUpdateCoordinator(
             }
 
         val searchStart = System.currentTimeMillis()
-        val suggestions = service.autocomplete(rawInput = rawInput)
+        val suggestions = service.autocomplete(rawInput = rawInput, isComposing = true)
         logger.debug("PERF") {
             "[3] autocomplete (${suggestions.size} results): ${System.currentTimeMillis() - searchStart}ms"
         }
@@ -183,7 +183,7 @@ class CandidateUpdateCoordinator(
 
         val uiStart = System.currentTimeMillis()
         publishIfCurrent(fetchContext) {
-            smartbarManager.updateCandidates(suggestions)
+            smartbarManager.updateCandidates(suggestions, sourceToken = fetchContext.token)
             logger.debug("PERF") { "[4] updateCandidates UI: ${System.currentTimeMillis() - uiStart}ms" }
         }
     }
@@ -278,7 +278,7 @@ class CandidateUpdateCoordinator(
  */
 internal class FetchContext(
     val manager: ComposingManager,
-    private val token: ComposingManager.StateToken,
+    internal val token: ComposingManager.StateToken,
 ) {
     val rawInput: String? get() = token.rawInput
 

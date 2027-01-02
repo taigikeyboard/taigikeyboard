@@ -32,6 +32,7 @@ class CandidateClickHandler(
     private val taigikeyboard: TaigiKeyboard,
     private val getCurrentSuggestions: () -> List<TaigiWord>,
     private val getComposingManager: () -> com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager?,
+    private val getPublishedCandidatesToken: () -> com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager.StateToken? = { null },
     private val onClearCandidates: () -> Unit,
     private val onNextWordPrediction: (displayText: String, roman: String) -> Unit,
     /**
@@ -296,6 +297,12 @@ class CandidateClickHandler(
         ic: android.view.inputmethod.InputConnection,
         composingManager: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager,
     ) {
+        val publishedToken = getPublishedCandidatesToken()
+        val liveToken = composingManager.stateToken()
+        if (isStaleCandidateTap(publishedToken, liveToken)) {
+            logger.debug(TAG) { "[CONTINUOUS] dropping stale candidate tap (published=$publishedToken, live=$liveToken)" }
+            return
+        }
         val pick = continuousPick(selectedWord)
         if (pick == null) {
             val info = selectedWord.additionalInfo
@@ -347,6 +354,11 @@ internal fun currentWordBeforeCaret(textBeforeCursor: String): String {
     return if (extracted.isNotEmpty() && textBeforeCursor.endsWith(extracted)) extracted else ""
 }
 
+internal fun isStaleCandidateTap(
+    publishedToken: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager.StateToken?,
+    liveToken: com.siansiansu.taigikeyboard.ime.text.composing.ComposingManager.StateToken,
+): Boolean = publishedToken != null && publishedToken != liveToken
+
 /**
  * The engine request for a Continuous candidate tap, read off the word's
  * metadata (`TaigiAutocompleteService.kt` `continuousSidechannels`) and its own
@@ -370,6 +382,7 @@ internal fun continuousPick(word: TaigiWord): ContinuousPick? {
         hanji = word.hanji?.takeIf { it.isNotEmpty() },
         consumedBytes = consumedBytes,
         syllableCount = syllableCount,
+        listingToken = info[TaigiWord.MetadataKeys.LISTING_TOKEN]?.toLongOrNull(),
     )
 }
 

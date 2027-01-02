@@ -26,6 +26,7 @@ import com.siansiansu.taigikeyboard.engine.composingCommitPreeditThenInsertExter
 import com.siansiansu.taigikeyboard.engine.composingCommitRaw
 import com.siansiansu.taigikeyboard.engine.composingDeleteBackward
 import com.siansiansu.taigikeyboard.engine.composingDisarmAutoSpace
+import com.siansiansu.taigikeyboard.engine.composingEditBoundaryBeforeSuffix
 import com.siansiansu.taigikeyboard.engine.composingFetchAtPos
 import com.siansiansu.taigikeyboard.engine.composingMoveCaret
 import com.siansiansu.taigikeyboard.engine.composingRecordExternalCommit
@@ -96,10 +97,23 @@ class ComposingManager(
     var lastCommitSwallowedSpace: Boolean = false
         private set
 
-    /** UTF-16 caret offset inside the active preedit (`displayText`). */
+    /** Host-applied UTF-16 caret offset inside the active preedit (`displayText`). */
     @Volatile
     var composingCaretUtf16: Int = 0
         private set
+
+    /** Engine-reported UTF-16 caret offset inside `displayText` (used for `StateToken`). */
+    @Volatile
+    var engineCaretUtf16: Int = 0
+        private set
+
+    /** UTF-8 byte offset of the caret inside the pending raw tail (`rawInput`). */
+    @Volatile
+    var rawCaretBytes: Int = 0
+        private set
+
+    val isCaretAtEnd: Boolean
+        get() = rawCaretBytes == _rawInput.value.toByteArray(Charsets.UTF_8).size
 
     // Engine-mirror state: 3 MutableStateFlow, public read-only StateFlow surface; sync getters read `.value`.
     // CROSS-PLATFORM PAIR — mirrors iOS `ComposingManager.swift` @Observable mirror.
@@ -124,16 +138,28 @@ class ComposingManager(
 
     /**
      * Value snapshot of the composing state a worker-side candidate fetch is
-     * computed against: the raw buffer (`null` when not composing) and the
+     * computed against: the raw buffer (`null` when not composing), displayed
+     * preedit text, engine-reported UTF-16 caret, UTF-8 raw caret
+     * (disambiguates hidden tone digits such as `ka2|` vs `ka|2`), and the
      * input-context generation. Two tokens compare equal iff a result fetched
-     * under one is still valid to publish under the other.
+     * under one is still valid to publish or tap under the other.
      */
     data class StateToken(
         val rawInput: String?,
+        val displayText: String = "",
+        val engineCaretUtf16: Int = 0,
+        val rawCaretBytes: Int = 0,
         val generation: Long,
     )
 
-    fun stateToken(): StateToken = StateToken(getRawInput(), currentGeneration)
+    fun stateToken(): StateToken =
+        StateToken(
+            rawInput = getRawInput(),
+            displayText = if (_isComposing.value) _displayText.value else "",
+            engineCaretUtf16 = if (_isComposing.value) engineCaretUtf16 else 0,
+            rawCaretBytes = if (_isComposing.value) rawCaretBytes else 0,
+            generation = currentGeneration,
+        )
 
     /**
      * `true` while the manager is dispatching effects from a self-driven
@@ -168,6 +194,8 @@ class ComposingManager(
         _displayText.value = ""
         _isComposing.value = false
         composingCaretUtf16 = 0
+        engineCaretUtf16 = 0
+        rawCaretBytes = 0
         onCompositionEnded()
         sharedGeneration.incrementAndGet()
     }
@@ -302,9 +330,35 @@ class ComposingManager(
     fun moveCaret(
         ic: InputConnection,
         right: Boolean,
-    ) {
-        if (!_isComposing.value) return
-        applyTransition(RustEngineBridge.composingMoveCaret(right, settingsProvider.current, currentGeneration, nextWordContext()), ic)
+    ): Boolean {
+        if (!_isComposing.value) return false
+        val transition = RustEngineBridge.composingMoveCaret(right, settingsProvider.current, currentGeneration, nextWordContext())
+        val asksRefresh = transition.effects.any { it is ComposingTransition.Effect.RefreshCandidates }
+        applyTransition(transition, ic)
+        return asksRefresh
+    }
+
+    /**
+     * Atomically inserts or removes a single `-` immediately before [suffix]
+     * at the end of the pending tail and places the caret at the end. Returns
+     * whether the engine requested a candidate refresh.
+     */
+    fun editBoundaryBeforeSuffix(
+        suffix: String,
+        remove: Boolean,
+        ic: InputConnection,
+    ): Boolean {
+        if (!_isComposing.value) return false
+        val transition = RustEngineBridge.composingEditBoundaryBeforeSuffix(
+            suffix = suffix,
+            remove = remove,
+            settings = settingsProvider.current,
+            generation = currentGeneration,
+            nextWordContext = nextWordContext(),
+        )
+        val asksRefresh = transition.effects.any { it is ComposingTransition.Effect.RefreshCandidates }
+        applyTransition(transition, ic)
+        return asksRefresh
     }
 
     fun deleteBackward(ic: InputConnection): Boolean {
@@ -660,6 +714,13 @@ class ComposingManager(
         _rawInput.value = transition.rawInput
         _displayText.value = transition.displayText
         _isComposing.value = transition.isComposing
+        rawCaretBytes = if (transition.isComposing) transition.rawCaretBytes else 0
+        engineCaretUtf16 =
+            if (transition.isComposing) {
+                transition.caretUtf16.coerceIn(0, transition.displayText.length)
+            } else {
+                0
+            }
         for (effect in transition.effects) {
             logger.tdebug("ComposingDelegate") {
                 "[COMMIT] fn=applyTransition effect=${effect.describeKind()}"
@@ -693,6 +754,8 @@ class ComposingManager(
         }
         if (!transition.isComposing) {
             composingCaretUtf16 = 0
+            engineCaretUtf16 = 0
+            rawCaretBytes = 0
             onCompositionEnded()
         }
     }

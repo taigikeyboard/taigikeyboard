@@ -47,6 +47,7 @@ fn pick(raw: &str, hanji: &str, script: CommitScript, now_ms: i64) -> CandidateM
             script: script as i32,
             consumed_bytes: raw.len() as u32,
             syllable_count: candidate.syllable_count,
+            listing_token: None,
         }),
         now_ms,
     );

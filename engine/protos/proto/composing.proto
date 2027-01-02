@@ -79,6 +79,9 @@ message ComposingRequest {
     RecordExternalCommit    record_external_commit = 49;
     // Desktop / Web: manual conversion of the TPS glyph before the caret.
     TpsManualConvert        tps_manual_convert     = 52;
+    // Mobile GoodTaigi: atomically insert or remove a syllable hyphen `-`
+    // immediately before `suffix` at the end of the pending tail.
+    EditBoundaryBeforeSuffix edit_boundary_before_suffix = 53;
   }
 
   // The shell's next-word envelope, so the engine applies the composition's
@@ -114,8 +117,11 @@ message AppendHyphen {}
 
 // Delete one grapheme before the caret. Emptying the composition exits to
 // Idle with the abort trio; nothing is deleted from the document (the
-// char only lived in the marked region). Pending empty with segments
-// nailed → unnails the last one.
+// char only lived in the marked region). With segments nailed and the caret at
+// 0 (whether pending is empty, or non-empty outside a TPS Hanji conversion),
+// unnails the last segment and places the caret after its reopened text
+// (`UnnailedCaret::AfterIt`). Under a TPS Hanji conversion with non-empty
+// pending text, `caret == 0` stays a no-op.
 message DeleteBackward {}
 
 // Enter: commit the whole composition (nailed segments + the derived
@@ -150,7 +156,12 @@ message ConfirmCompositionThenInsert {
 message Reset {}
 
 // v3.5.8 Phase 6 — Pure read: returns the candidate list for the current
-// `Phase::Continuous { raw }` (the whole buffer). The engine builds the
+// `Phase::Continuous { raw, caret, nailed }`. Outside a TPS Hanji conversion,
+// the list is scoped to the editing caret: `raw[..caret]` when `caret > 0` or
+// nothing is nailed (empty list when `caret == 0` and nothing is nailed), or
+// the last nailed segment's `raw_text` alone when `caret == 0` with segments
+// nailed (in-composition reselection). Multi-word sentence synthesis stays
+// available (`ListShape::Sentence`), and the engine builds the
 // `(consumed_span, key)` pairs with `composing::shadow::build_continuous_keys`
 // — one shadow → lattice path for every mode (the hyphen shadow makes
 // `tâi-uân` produce the same `tl:<toneless>` keys as `taiuan`; TPS keys
@@ -228,11 +239,16 @@ message FetchAtPos {
 
 // v3.5.8 Phase 6 — commit a candidate segment in `Phase::Continuous`. The
 // payload mirrors `Intent::CommitContinuous` (engine-side state machine
-// from Phase 4): the engine takes `pending[..consumed_bytes]` as the
-// committed segment's raw text and keeps the remainder as the new pending
-// tail. `consumed_bytes >= pending.len()` becomes a final commit (exit
-// to Idle). Programmer-error inputs (out-of-range / non-char-boundary
-// `consumed_bytes`, no `script`, empty `canonical_text`) collapse to noop.
+// from Phase 4): outside a TPS Hanji conversion, when `caret > 0` or nothing
+// is nailed the pick consumes `pending[..consumed_bytes]` within the scoped
+// prefix `pending[..caret]`; when `caret == 0` with segments nailed the pick
+// replaces the last nailed segment's `raw_text[..consumed_bytes]` and keeps
+// the remainder before the existing suffix. Completing the scoped prefix or
+// nailed segment moves the caret to the end of the remaining tail; a partial
+// pick keeps the caret at the end of the remaining scoped slice. Empty
+// remaining tail becomes a final commit (exit to Idle). Programmer-error
+// inputs (out-of-range / non-char-boundary `consumed_bytes`, no `script`,
+// empty `canonical_text`) collapse to noop.
 //
 // Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
 // a TPS composition), the pick is of the word `FetchAtPos` listed: the
@@ -303,6 +319,12 @@ message CommitContinuous {
   // rendered / recased / syllable-separated — the display romanization, never the
   // canonical TL).
   string roman = 8;
+  // Optional non-zero fingerprint echoed from `ContinuousResponse.listing_token`.
+  // When present, the engine verifies it matches the live `ListingBasis`
+  // (`raw`, `nailed`, `ListingScope`) and ignores the pick
+  // (`COMMIT_OUTCOME_IGNORED`) on mismatch. Absent skips the check for
+  // direct/synthetic callers.
+  optional uint64 listing_token = 9;
 }
 
 // Which rendering of the picked candidate the document gets (R5).
@@ -524,29 +546,49 @@ message TpsManualConvert {
   bool include_inn_variant = 1;
 }
 
+// Mobile GoodTaigi (斷 split / undo): atomically insert (`remove = false`)
+// or remove (`remove = true`) a single ASCII `-` immediately before
+// `suffix` at the end of the pending tail, moving the caret to the end of
+// the updated tail and emitting one `UpdatePreedit` + `RefreshCandidates`.
+// No-op when Idle, when `suffix` is empty or does not match the end of the
+// pending tail, or (when `remove = true`) when the byte immediately before
+// `suffix` is not `-`.
+message EditBoundaryBeforeSuffix {
+  string suffix = 1;
+  bool remove = 2;
+}
+
 // Move the caret inside the pending tail: LEFT / RIGHT step
 // one Unicode scalar value (`⌥←` / `⌥→` on macOS, `Ctrl+←` / `Ctrl+→` on
 // Windows and Linux), START / END jump to the tail's first / last position
-// (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). The buffer does not change, so the
-// response carries `UpdatePreedit` (with the new `caret_utf16`) and NO
-// `RefreshCandidates`: candidates, highlight and page stay. A move the caret
-// cannot make — a step past an edge of the pending tail (the caret never
-// enters a nailed segment), a jump to the edge it already sits at — leaves it
-// where it is, with no effects unless a conversion is rebuilt (below). Every mutator
-// then edits at the caret: `Append` inserts there, `DeleteBackward` acts on
-// the character before it, `TelexKey` and `TpsKey` on
-// the chunk before it. On mobile the GoodTaigi candidate key sends LEFT and
-// RIGHT while dragging. Other mobile layouts leave the caret at the end.
+// (`⌥↑` / `⌥↓`, `Ctrl+↑` / `Ctrl+↓`). Outside a TPS Hanji conversion, moving
+// the caret changes the caret-scoped candidate list, so the response carries
+// `UpdatePreedit` (carrying the new `caret_utf16`; `ComposingResponse.preedit`
+// carries both `caret_utf16` and `raw_caret`) followed by
+// `RefreshCandidates`; stepping LEFT from the start of the tail with a
+// segment nailed re-opens that segment with the caret placed AFTER its
+// reopened text (`UnnailedCaret::AfterIt`), emitting
+// `NextWordClearForNewComposing` when the remaining last segment was not
+// picked or none is left. START never re-opens: it stops at the tail's start.
+// A move the caret cannot make — a step past an edge of the pending tail
+// (with nothing nailed), a jump to the edge it already sits at — leaves it
+// where it is, with no effects unless a conversion is rebuilt (below). Every
+// mutator then edits at the caret: `Append` inserts there, `DeleteBackward`
+// acts on the character before it (or un-nails at `caret == 0` outside a TPS
+// Hanji conversion), `TelexKey` and `TpsKey` on the chunk before it. On
+// mobile the GoodTaigi candidate key sends LEFT and RIGHT while dragging.
+// Other mobile layouts leave the caret at the end.
 // Under a Hanji conversion the request asks for (`AppConfig.hanji_conversion`,
-// a TPS tail): a step over a converted word moves past the whole word, and a
-// step left from the start of the tail with a segment nailed re-opens that
-// segment — its glyphs go back in front of the tail, the caret before them —
-// answering as `DeleteBackward`'s un-nail does (`UpdatePreedit`,
-// `RefreshCandidates`, after `NextWordClearForNewComposing` when the segment
-// left last was nailed as shown or none is left). START never re-opens: it
-// stops at the tail's start. A tail the request converts and the phase holds no conversion
-// for is walked first, and that new conversion is answered with
-// `UpdatePreedit` even when the caret does not move.
+// a TPS tail): a step over a converted word moves past the whole word, the
+// response carries `UpdatePreedit` and NO `RefreshCandidates`, and a step left
+// from the start of the tail with a segment nailed re-opens that segment — its
+// glyphs go back in front of the tail, the caret before them
+// (`UnnailedCaret::BeforeIt`) — answering as `DeleteBackward`'s un-nail does
+// (`UpdatePreedit`, `RefreshCandidates`, after `NextWordClearForNewComposing`
+// when the segment left last was nailed as shown or none is left). A tail the
+// request converts and the phase holds no conversion for is walked first, and
+// that new conversion is answered with `UpdatePreedit` even when the caret
+// does not move.
 message MoveCaret { CaretDirection direction = 1; }
 
 // Desktop, under a Hanji conversion (TPS): commit the composition as the
@@ -588,6 +630,10 @@ message ComposingResponse {
     // swallowing checks only whether the committed document text starts with `-`.
     reserved 4;
     reserved "opens_with_hyphen";
+    // UTF-8 byte offset of the editing caret inside `raw_input`
+    // (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+    // hidden tone digit or POJ fold maps two raw positions to one display offset.
+    uint32 raw_caret    = 5;
   }
 
   // Tag 3 was `selected_candidate_index` — always `is_composing ? 0 : -1`
@@ -625,6 +671,11 @@ message ComposingResponse {
 // `fetch_candidates_for_endings` helper lives in the lexicon tests only.
 message ContinuousResponse {
   repeated CandidateMessage candidates = 1;
+  // Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+  // `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+  // `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+  // before async refresh publishes) are rejected.
+  uint64 listing_token = 2;
 }
 
 // v3.5.8 Phase 6 — single span-local continuous candidate. Wire mirror of

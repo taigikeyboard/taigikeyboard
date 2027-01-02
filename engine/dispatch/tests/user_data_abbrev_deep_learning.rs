@@ -126,6 +126,7 @@ fn pick_whole_buffer(cfg: &AppConfig, generation: u64, row: &CandidateMessage) {
             syllable_count: row.syllable_count,
             script: CommitScript::Lead as i32,
             roman: row.roman.clone(),
+            listing_token: None,
         }),
     );
     assert_eq!(

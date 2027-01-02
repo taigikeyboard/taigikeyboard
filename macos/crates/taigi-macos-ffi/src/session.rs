@@ -1377,10 +1377,11 @@ mod tests {
         );
     }
 
-    /// ⌥← steps the caret; the list is not refetched. AppKit's `.function`
+    /// ⌥← steps the caret and refreshes the caret-scoped candidate list
+    /// (`|t` yields no candidates, closing the window). AppKit's `.function`
     /// and `.numericPad` on an arrow do not make it another key.
     #[test]
-    fn the_caret_chord_moves_the_caret_without_a_refetch() {
+    fn the_caret_chord_moves_the_caret_and_refreshes_candidates() {
         let (_engine, shell) = engine_shell();
         let typist = Typist::activated(shell, vec![]);
         typist.type_text("t");
@@ -1391,7 +1392,7 @@ mod tests {
         );
         let reply = typist.key(arrow, list(Some(0)));
         assert!(reply.handled && reply.is_composing);
-        assert_eq!(effects(&reply), vec![marked("t", 0)]);
+        assert_eq!(effects(&reply), vec![marked("t", 0), closed()]);
     }
 
     /// The arrows move the window's selection; nothing else happens.

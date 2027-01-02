@@ -353,6 +353,7 @@ fn commit_continuous_response_omits_continuous_carrier() {
             hanji: None,
             consumed_bytes: 3,
             syllable_count: 1,
+            listing_token: None,
         })),
         &mut engine,
         &config_tl(),

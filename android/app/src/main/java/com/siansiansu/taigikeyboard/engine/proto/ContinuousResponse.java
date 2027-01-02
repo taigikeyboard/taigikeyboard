@@ -119,6 +119,53 @@ public  final class ContinuousResponse extends
     candidates_.remove(index);
   }
 
+  public static final int LISTING_TOKEN_FIELD_NUMBER = 2;
+  private long listingToken_;
+  /**
+   * <pre>
+   * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+   * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+   * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+   * before async refresh publishes) are rejected.
+   * </pre>
+   *
+   * <code>uint64 listing_token = 2;</code>
+   * @return The listingToken.
+   */
+  @java.lang.Override
+  public long getListingToken() {
+    return listingToken_;
+  }
+  /**
+   * <pre>
+   * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+   * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+   * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+   * before async refresh publishes) are rejected.
+   * </pre>
+   *
+   * <code>uint64 listing_token = 2;</code>
+   * @param value The listingToken to set.
+   */
+  private void setListingToken(long value) {
+
+    listingToken_ = value;
+  }
+  /**
+   * <pre>
+   * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+   * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+   * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+   * before async refresh publishes) are rejected.
+   * </pre>
+   *
+   * <code>uint64 listing_token = 2;</code>
+   */
+  private void clearListingToken() {
+
+    listingToken_ = 0L;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.ContinuousResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -326,6 +373,55 @@ public  final class ContinuousResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+     * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+     * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+     * before async refresh publishes) are rejected.
+     * </pre>
+     *
+     * <code>uint64 listing_token = 2;</code>
+     * @return The listingToken.
+     */
+    @java.lang.Override
+    public long getListingToken() {
+      return instance.getListingToken();
+    }
+    /**
+     * <pre>
+     * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+     * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+     * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+     * before async refresh publishes) are rejected.
+     * </pre>
+     *
+     * <code>uint64 listing_token = 2;</code>
+     * @param value The listingToken to set.
+     * @return This builder for chaining.
+     */
+    public Builder setListingToken(long value) {
+      copyOnWrite();
+      instance.setListingToken(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Non-zero 63-bit deterministic fingerprint of the `ListingBasis` (`raw`,
+     * `nailed`, `ListingScope`) that produced `candidates`. Echoed back in
+     * `CommitContinuous.listing_token` so stale picks (e.g. after a caret drag
+     * before async refresh publishes) are rejected.
+     * </pre>
+     *
+     * <code>uint64 listing_token = 2;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearListingToken() {
+      copyOnWrite();
+      instance.clearListingToken();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.ContinuousResponse)
   }
   @java.lang.Override
@@ -344,9 +440,11 @@ public  final class ContinuousResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "candidates_",
             com.siansiansu.taigikeyboard.engine.proto.CandidateMessage.class,
+            "listingToken_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u001b\u0002\u0003" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

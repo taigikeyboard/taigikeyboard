@@ -73,6 +73,18 @@ public  final class ComposingResponse extends
      * @return The caretUtf16.
      */
     int getCaretUtf16();
+
+    /**
+     * <pre>
+     * UTF-8 byte offset of the editing caret inside `raw_input`
+     * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+     * hidden tone digit or POJ fold maps two raw positions to one display offset.
+     * </pre>
+     *
+     * <code>uint32 raw_caret = 5;</code>
+     * @return The rawCaret.
+     */
+    int getRawCaret();
   }
   /**
    * Protobuf type {@code taigi.engine.ComposingResponse.Preedit}
@@ -265,6 +277,50 @@ public  final class ComposingResponse extends
     private void clearCaretUtf16() {
 
       caretUtf16_ = 0;
+    }
+
+    public static final int RAW_CARET_FIELD_NUMBER = 5;
+    private int rawCaret_;
+    /**
+     * <pre>
+     * UTF-8 byte offset of the editing caret inside `raw_input`
+     * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+     * hidden tone digit or POJ fold maps two raw positions to one display offset.
+     * </pre>
+     *
+     * <code>uint32 raw_caret = 5;</code>
+     * @return The rawCaret.
+     */
+    @java.lang.Override
+    public int getRawCaret() {
+      return rawCaret_;
+    }
+    /**
+     * <pre>
+     * UTF-8 byte offset of the editing caret inside `raw_input`
+     * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+     * hidden tone digit or POJ fold maps two raw positions to one display offset.
+     * </pre>
+     *
+     * <code>uint32 raw_caret = 5;</code>
+     * @param value The rawCaret to set.
+     */
+    private void setRawCaret(int value) {
+
+      rawCaret_ = value;
+    }
+    /**
+     * <pre>
+     * UTF-8 byte offset of the editing caret inside `raw_input`
+     * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+     * hidden tone digit or POJ fold maps two raw positions to one display offset.
+     * </pre>
+     *
+     * <code>uint32 raw_caret = 5;</code>
+     */
+    private void clearRawCaret() {
+
+      rawCaret_ = 0;
     }
 
     public static com.siansiansu.taigikeyboard.engine.proto.ComposingResponse.Preedit parseFrom(
@@ -551,6 +607,52 @@ public  final class ComposingResponse extends
         return this;
       }
 
+      /**
+       * <pre>
+       * UTF-8 byte offset of the editing caret inside `raw_input`
+       * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+       * hidden tone digit or POJ fold maps two raw positions to one display offset.
+       * </pre>
+       *
+       * <code>uint32 raw_caret = 5;</code>
+       * @return The rawCaret.
+       */
+      @java.lang.Override
+      public int getRawCaret() {
+        return instance.getRawCaret();
+      }
+      /**
+       * <pre>
+       * UTF-8 byte offset of the editing caret inside `raw_input`
+       * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+       * hidden tone digit or POJ fold maps two raw positions to one display offset.
+       * </pre>
+       *
+       * <code>uint32 raw_caret = 5;</code>
+       * @param value The rawCaret to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRawCaret(int value) {
+        copyOnWrite();
+        instance.setRawCaret(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * UTF-8 byte offset of the editing caret inside `raw_input`
+       * (`0..=raw_input.len()`). Idle → 0. Distinct from `caret_utf16` when a
+       * hidden tone digit or POJ fold maps two raw positions to one display offset.
+       * </pre>
+       *
+       * <code>uint32 raw_caret = 5;</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRawCaret() {
+        copyOnWrite();
+        instance.clearRawCaret();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:taigi.engine.ComposingResponse.Preedit)
     }
     @java.lang.Override
@@ -570,10 +672,11 @@ public  final class ComposingResponse extends
               "rawInput_",
               "displayText_",
               "caretUtf16_",
+              "rawCaret_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-                "\u0003\u000b";
+                "\u0000\u0004\u0000\u0000\u0001\u0005\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\u000b\u0005\u000b";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

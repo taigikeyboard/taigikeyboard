@@ -138,6 +138,7 @@ fn a_toneless_first_syllable_a_longer_one_straddles_is_listed() {
             syllable_count: 1,
             script: Some(composing::api::CommitScript::Lead),
             roman: "lí".into(),
+            listing_token: None,
         },
         &mut engine,
         &config,

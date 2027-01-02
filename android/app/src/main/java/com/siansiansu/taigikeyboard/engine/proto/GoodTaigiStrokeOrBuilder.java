@@ -345,4 +345,14 @@ public interface GoodTaigiStrokeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCommittedBytes();
+
+  /**
+   * <pre>
+   * True while a composition is active, even when `raw` is empty (all-nailed reselection).
+   * </pre>
+   *
+   * <code>bool composing = 25;</code>
+   * @return The composing.
+   */
+  boolean getComposing();
 }

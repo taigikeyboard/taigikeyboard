@@ -111,7 +111,7 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
     private func activeComposingContext() -> (rawInput: String, displayText: String)? {
         guard let composingState,
               composingState.isComposing,
-              !composingState.rawInput.isEmpty
+              !composingState.rawInput.isEmpty || !composingState.composingText.isEmpty
         else {
             return nil
         }
@@ -221,6 +221,9 @@ class TaigiAutocompleteService: EngineFreeAutocompleteService {
         // hanji-less candidate so the engine never learns a literal / OOV.
         if let hanji = c.hanji, !hanji.isEmpty {
             info["hanji"] = hanji
+        }
+        if let listingToken = c.listingToken {
+            info["listingToken"] = String(listingToken)
         }
         return info
     }
