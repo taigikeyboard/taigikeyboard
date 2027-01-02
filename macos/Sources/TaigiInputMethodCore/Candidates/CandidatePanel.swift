@@ -159,7 +159,7 @@ final class CandidatePanel: CandidatePresenter {
     /// that is still in use, and a panel built in that face — including one for
     /// a layout that is not on screen — is exactly such a use. Panels in any
     /// other face are left alone: rebuilding them would cost a window's cells
-    /// and constraints to delete a typeface they were never set in.
+    /// to delete a typeface they were never set in.
     func releaseCachedPanels(drawing font: CustomFont) {
         let selection = CandidateFontSelection.custom(font)
         let affected = panels.filter {
@@ -186,7 +186,7 @@ final class CandidatePanel: CandidatePresenter {
     /// can land mid-composition — a font manager working in the background, or
     /// a delayed delivery — and a cleared panel drops its owner, leaving the
     /// arrow keys and the slot keys with nothing to act on until the next show.
-    /// Its spare cells go now: `releaseCachedPanels` no longer finds the panel,
+    /// Its spare cells go now, and a hidden window's rows: `releaseCachedPanels` no longer finds the panel,
     /// and a cell still set in a typeface keeps it from being unregistered.
     func forgetCachedPanels() {
         panels.removeAll()
@@ -197,7 +197,7 @@ final class CandidatePanel: CandidatePresenter {
     /// up: the settings are live-read per show, so a switch mid-composition
     /// swaps windows on the next keystroke rather than leaving two on screen.
     /// A cached panel built under a size the settings no longer name is
-    /// rebuilt — the metrics are baked into every cell's constraints at
+    /// rebuilt — the metrics are kept by every cell from its
     /// construction. A stale panel of some OTHER layout can only ever reach
     /// the screen through this method, so leaving it cached until it is asked
     /// for costs nothing.

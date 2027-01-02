@@ -57,7 +57,7 @@ enum FontRegistryObserver {
 
     private static func forgetFontDerivedCaches() {
         RegisteredFace.forgetResolvedFaces()
-        CandidateMetrics.forgetPrimaryColumnFloors()
+        CandidateMetrics.forgetMeasurements()
         for panel in CandidatePanel.allInstances {
             panel.forgetCachedPanels()
         }

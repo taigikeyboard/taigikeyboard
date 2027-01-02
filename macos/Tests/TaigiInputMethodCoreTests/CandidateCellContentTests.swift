@@ -19,7 +19,7 @@ final class CandidateCellContentTests: XCTestCase {
     // MARK: - Cell reconfiguration
 
     /// Cells are recycled across pages and across the vertical layout's
-    /// renumbering, so an annotation that goes away must give its width back —
+    /// renumbering, so an annotation that goes away must give its room back —
     /// and coming back must take it again.
     @MainActor
     func testCellReconfiguration_tracksTheAnnotationBothWays() {
@@ -28,14 +28,22 @@ final class CandidateCellContentTests: XCTestCase {
         let bare = CandidateCellContent(text: "guá", annotation: nil)
 
         item.configure(annotated)
-        let withAnnotation = item.fittingSize.width
+        let withAnnotation = textEnd(of: item)
         item.configure(bare)
-        let withoutAnnotation = item.fittingSize.width
+        let withoutAnnotation = textEnd(of: item)
         item.configure(annotated)
-        let withAnnotationAgain = item.fittingSize.width
+        let withAnnotationAgain = textEnd(of: item)
 
         XCTAssertLessThan(withoutAnnotation, withAnnotation)
         XCTAssertEqual(withAnnotationAgain, withAnnotation, accuracy: 0.01)
+    }
+
+    /// Where the cell's text ends, in a cell wide enough to clamp nothing.
+    @MainActor
+    private func textEnd(of item: CandidateItemView) -> CGFloat {
+        item.frame.size = NSSize(width: 600, height: metrics.itemHeight)
+        item.layoutSubtreeIfNeeded()
+        return item.subviews.compactMap { $0 as? NSTextField }.map(\.frame.maxX).max() ?? 0
     }
 
     /// The candidate column can be widened for column alignment, and never
@@ -44,15 +52,52 @@ final class CandidateCellContentTests: XCTestCase {
     func testPrimaryColumnWidth_widensTheCellAndFloorsAtOneGlyph() {
         let item = CandidateItemView(style: .sequoia, metrics: metrics)
         item.configure(CandidateCellContent(text: "guá", annotation: "我"))
-        let natural = item.fittingSize.width
+        let natural = textEnd(of: item)
 
         item.setPrimaryColumnWidth(natural + 40)
 
-        XCTAssertGreaterThan(item.fittingSize.width, natural)
+        XCTAssertGreaterThan(textEnd(of: item), natural)
 
         item.setPrimaryColumnWidth(0)
 
-        XCTAssertEqual(item.fittingSize.width, natural, accuracy: 0.01)
+        XCTAssertEqual(textEnd(of: item), natural, accuracy: 0.01)
+    }
+
+    /// A laid-out cell follows each thing that moves its text, one at a time.
+    @MainActor
+    func testLaidOutCell_followsItsWidthAndKind() throws {
+        let metrics = metrics.arranged(.stacked)
+        let item = CandidateItemView(style: .sequoia, metrics: metrics)
+        item.configure(CandidateCellContent(text: "guá", annotation: "我"))
+        func textCenter(width: CGFloat) throws -> CGFloat {
+            item.frame.size = NSSize(width: width, height: metrics.itemHeight)
+            item.layoutSubtreeIfNeeded()
+            return try XCTUnwrap(item.subviews.compactMap { $0 as? NSTextField }.first { $0.stringValue == "guá" }).frame.midX
+        }
+        let keyColumn = metrics.indexWidth + metrics.indexCandidateGap
+
+        XCTAssertEqual(try textCenter(width: 200), (200 + keyColumn) / 2, accuracy: 1)
+        XCTAssertEqual(try textCenter(width: 300), (300 + keyColumn) / 2, accuracy: 1)
+        item.isLiteralCell = true
+        XCTAssertEqual(try textCenter(width: 300), 150, accuracy: 1)
+    }
+
+    /// Whichever script is larger, the two share a baseline.
+    @MainActor
+    func testInlineCell_setsBothScriptsOnOneBaseline() {
+        for (primary, secondary) in [(23.0, 15.0), (13, 24)] {
+            let appearance = CandidateAppearance(primaryFontSize: primary, secondaryFontSize: secondary)
+            let metrics = CandidateMetrics(appearance: appearance)
+            let item = CandidateItemView(style: .sequoia, metrics: metrics)
+            item.configure(CandidateCellContent(text: "guá", annotation: "我"))
+            item.frame.size = NSSize(width: 300, height: metrics.itemHeight)
+            item.layoutSubtreeIfNeeded()
+            let baselines = item.subviews.compactMap { $0 as? NSTextField }
+                .filter { !$0.stringValue.isEmpty }
+                .map { $0.frame.maxY - $0.firstBaselineOffsetFromTop }
+            XCTAssertEqual(baselines.count, 2)
+            XCTAssertEqual(baselines[0], baselines[1], accuracy: 0.5, "\(primary)/\(secondary)")
+        }
     }
 
     // MARK: - Clamped cells
