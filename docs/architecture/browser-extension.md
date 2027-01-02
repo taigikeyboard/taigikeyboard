@@ -64,7 +64,7 @@ Measured cost (Apple Silicon, V8, real dictionaries and four SQLite stores):
 | Cost | WebAssembly | `wasm2js` fallback |
 |---|---|---|
 | Normal sites (WASM allowed) | — | zero runtime cost (`taigi_web_asm.js` is never fetched or parsed) |
-| Package size | 4.0 MB wasm | +10.8 MB unpacked (+2.85 MB in the store zip) |
+| Package size | 3.5 MB wasm | +8.6 MB unpacked (+2.47 MB in the store zip) |
 | Cold load + first session | ~11 ms | ~430 ms (~200 ms for a later session in the same tab) |
 | Dictionary `install()` (31 MB) | ~13 ms | ~16–40 ms |
 | Per-keystroke `keyDown` | ~1.3 ms avg (~3.3 ms max) | ~6.9–9.1 ms avg (~11–21 ms max) |

@@ -1,12 +1,11 @@
 //! POJ (Pe̍h-ōe-jī) assembly — ported from `taigi-converter/src/poj.js`.
 
 use crate::tables::{poj_tone_mark, POJ_FINAL_SUBSTITUTIONS, POJ_INITIAL_FROM_TL};
-use once_cell::sync::Lazy;
-use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 
-static TWO_VOWELS: Lazy<Regex> = Lazy::new(|| Regex::new("[aeiou]{2}").unwrap());
-static SINGLE_VOWEL: Lazy<Regex> = Lazy::new(|| Regex::new("[aeiou]").unwrap());
+fn is_vowel(byte: u8) -> bool {
+    matches!(byte, b'a' | b'e' | b'i' | b'o' | b'u')
+}
 
 /// Assemble a POJ syllable from a TL `initial + final + tone`. Output is NFC.
 pub fn to_poj(initial: &str, final_str: &str, tone: &str) -> String {
@@ -73,9 +72,11 @@ pub(crate) fn place_poj_tone_mark(final_str: &str, mark: &str) -> String {
 
     // Two adjacent ASCII vowels. Mirrors poj.js placePojToneMark vowel-pair
     // logic; multi-branch chain collapsed for clippy::if_same_then_else.
-    if let Some(m) = TWO_VOWELS.find(final_str) {
-        let bytes = final_str.as_bytes();
-        let start = m.start();
+    let bytes = final_str.as_bytes();
+    if let Some(start) = bytes
+        .windows(2)
+        .position(|pair| is_vowel(pair[0]) && is_vowel(pair[1]))
+    {
         let first = bytes[start] as char;
         let second = bytes[start + 1] as char;
         let nasal_without_h_prefix = (final_str.ends_with('\u{207f}')
@@ -112,8 +113,8 @@ pub(crate) fn place_poj_tone_mark(final_str: &str, mark: &str) -> String {
         return final_str.replacen(target, &format!("{target}{mark}"), 1);
     }
 
-    if let Some(m) = SINGLE_VOWEL.find(final_str) {
-        let vowel = m.as_str();
+    if let Some(at) = bytes.iter().position(|&byte| is_vowel(byte)) {
+        let vowel = &final_str[at..=at];
         return final_str.replacen(vowel, &format!("{vowel}{mark}"), 1);
     }
 
