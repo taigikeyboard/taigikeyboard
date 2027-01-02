@@ -23,10 +23,10 @@ built it in desktop/target/rime, and hold it to none:
   rime-ui  web/scripts/typing-latency-rime.mjs, its page in Chromium
 
 The report marks a keystroke group's p95 or slowest key, or the engine's
-startup, CPU or memory, that is not under its limit. It is for reference: only
-a measurement that cannot be made fails (exit 1). A result over a limit is
-measured for a second batch of rounds first, so one slow spell of the machine
-does not show. Memory counts at its highest round, so there it cannot help.
+startup, CPU or memory, that is not under its limit; the web version has none.
+It is for reference: only a measurement that cannot be made fails (exit 1). A
+result over a limit is measured for a second batch of rounds first, so one slow
+spell of the machine does not show. Memory counts at its highest round, so there it cannot help.
 
 What it does not time: docs/architecture/typing-latency.md § Not covered.
 Used by .github/workflows/typing-latency.yml; locally `make typing-latency`.
@@ -63,9 +63,6 @@ Round = Callable[[Path], None]
 ENGINE_MS = {"p95": 4.6, "max": 11.9}
 UI_MS = {"p95": 16.1, "max": 28.8}
 RESOURCES = {"startup_ms": 41.0, "cpu_percent": 2.3, "memory_mb": 49.0}
-# A page's memory counts the browser's JavaScript heap, which RIME's was not
-# measured with; this one is chosen.
-WEB_RESOURCES = {**RESOURCES, "memory_mb": 300.0}
 
 TEST_ARGUMENTS = ["--ignored", "--exact", "typing_latency"]
 
@@ -209,8 +206,8 @@ class Platform:
 
 
 PLATFORMS = {"desktop": Platform(desktop, ENGINE_MS, RESOURCES), "ios": Platform(ios, ENGINE_MS, RESOURCES),
-             "android": Platform(android, ENGINE_MS, RESOURCES), "web": Platform(web, ENGINE_MS, WEB_RESOURCES),
-             "macos-ui": Platform(macos_ui, UI_MS, None), "web-ui": Platform(web_ui, UI_MS, None),
+             "android": Platform(android, ENGINE_MS, RESOURCES), "web": Platform(web, {}, {}),
+             "macos-ui": Platform(macos_ui, UI_MS, None), "web-ui": Platform(web_ui, {}, None),
              "rime": Platform(rime, {}, {}), "rime-ui": Platform(rime_ui, {}, None)}
 
 

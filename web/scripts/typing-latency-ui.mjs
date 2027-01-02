@@ -2,8 +2,7 @@
 // page in Chromium: real key events, the editor and the candidate window.
 // A key's time is the page's work for it, engine included: the handlers, then
 // the style, layout and paint of the next frame. The wait for that frame is
-// the display's and is left out. `tools/typing_latency.py` runs it and holds
-// the budget.
+// the display's and is left out. `tools/typing_latency.py` runs it.
 
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
