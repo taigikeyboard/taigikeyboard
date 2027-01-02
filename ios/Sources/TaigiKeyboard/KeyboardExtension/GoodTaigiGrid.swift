@@ -87,7 +87,9 @@ struct GoodTaigiGrid: View {
         let look = parent.settings.snapshot(for: parent.keyboardContext.colorScheme)
         // Fill and text together or neither: a theme without a callout color keeps the adaptive look.
         let callout = look.colorSettings.calloutFill == nil ? nil : parent.calloutStyle.themed(by: look.colorSettings)
-        let highlight = look.colorSettings.goodTaigiHighlight
+        let palette = look.colorSettings
+        let accent = look.goodTaigiWheelStyle == .sector ? palette.gridMint : look.goodTaigiWheelStyle == .beads ? palette.gridBead : nil
+        let highlight = gridAccent(palette, accent)
         let isLight = look.colorSettings.keyTextColor?.isDark ?? (parent.keyboardContext.colorScheme == .light)
         let arrangement = arrangement
         GeometryReader { proxy in
@@ -98,7 +100,7 @@ struct GoodTaigiGrid: View {
                     if labels.count == 180, let k = arrangement.key(at: i, left: left) {
                         cell(k, Array(labels[k * 9 ..< k * 9 + 9]), look: look, w: w, h: h)
                             .overlay {
-                                if k == 0 && switches.letters || k == 5 && switches.digits {
+                                if k == 0 && mode != .tps && switches.letters || k == (mode == .tps ? 10 : 5) && switches.digits {
                                     RoundedRectangle(cornerRadius: look.keyCornerRadius).fill(highlight.fill.opacity(0.09))
                                 }
                             }
@@ -106,6 +108,10 @@ struct GoodTaigiGrid: View {
                     }
                 }
                 if touching, choosing {
+                    Rectangle().fill(.regularMaterial)
+                        .frame(width: w * 5, height: candidateTheme.height)
+                        .offset(y: -candidateTheme.height)
+                        .allowsHitTesting(false)
                     candidatePanel(w, h, mark: highlight.fill)
                 } else if touching, tracking {
                     ZStack {
@@ -132,7 +138,8 @@ struct GoodTaigiGrid: View {
             .overlay {
                 GoodTaigiTouchSurface(
                     // By the key text, not the color scheme: a custom theme looks the same in both.
-                    trailColor: switches.trail ? (isLight ? GoodTaigiTrail.onLightKeys : GoodTaigiTrail.onDarkKeys).color : nil,
+                    trailColor: switches.trail ? (palette.gridInk ?? (isLight ? GoodTaigiTrail.onLightKeys : GoodTaigiTrail.onDarkKeys)).color : nil,
+                    trailEffect: palette.gridEffect ?? 0,
                     keepsCurrent: { choosing || tracking },
                 ) { event in
                     switch event {
@@ -190,7 +197,7 @@ struct GoodTaigiGrid: View {
                         contentHasSubtitles: subtitles,
                         isTPSLayout: mode == .tps,
                         isSelected: focused == first + j,
-                        isFirstCandidate: first + j == 0,
+                        isFirstCandidate: first + j == 0 && focused == 0,
                         onTap: { _ in },
                     )
                     .minimumScaleFactor(0.5)
@@ -347,6 +354,14 @@ struct GoodTaigiGrid: View {
 
     /// Turns to another keyboard page. KeyboardKit's action does it on press, and a stroke only has
     /// a release to send.
+    private func gridAccent(_ colors: KeyboardColorSettings, _ accent: CodableColor?) -> (fill: Color, text: Color) {
+        var copy = colors
+        if let accent {
+            copy.goodTaigiHighlightColor = accent
+        }
+        return copy.goodTaigiHighlight
+    }
+
     private func show(_ type: Keyboard.KeyboardType) {
         parent.keyboardContext.keyboardType = type
     }
@@ -367,6 +382,7 @@ struct GoodTaigiGrid: View {
     private func image(_ key: Int) -> Image? {
         let context = parent.keyboardContext
         return switch key {
+        case 10 where mode == .tps: nil
         case 4, 10: action(key).standardButtonImage(for: context)
         case 9: Image(latinSystemName: ButtonImageProvider.translateSymbolName(for: context))
         case 15: KeyboardAction.keyboardType(.emojis).standardButtonImage(for: context)
@@ -394,7 +410,7 @@ struct GoodTaigiGrid: View {
             tapImage: isBlank ? nil : image(key),
             size: CGSize(width: max(1, w - 2 * Self.keyMargin.width), height: max(1, h - 2 * Self.keyMargin.height)),
             fontType: look.fontType,
-            fontScale: look.keyFontSizeScale,
+            fontScale: look.keyFontSizeScale * (mode == .tps ? 0.92 : 1),
             textColor: look.colorSettings.keyTextColor?.color ?? adaptiveText,
             fill: themed?.color ?? standard.backgroundColor ?? .keyboardButtonBackground,
             cornerRadius: look.keyCornerRadius,
@@ -456,7 +472,7 @@ struct GoodTaigiGrid: View {
             (parent.services.actionHandler as? ActionHandler)?.goodTaigiFeedback()
             var s = request(k)
             if secondMark {
-                s.previous = k == 5 ? "@double" : "@mark"
+                s.previous = k != 18 ? "@double" : "@mark"
             } else if k == landing, GoodTaigiKeys.continuesStroke(k, endpoint: endpoint), value.time.timeIntervalSince(last) < (k == 17 ? 0.32 : 0.38), history.last?.1 == raw || (endpoint == "@again" && repeatRaw == raw) {
                 s.previous = endpoint
             }
@@ -568,7 +584,7 @@ struct GoodTaigiGrid: View {
             let isInsideRows = (0 ..< 4 * h).contains(value.location.y)
             landing = GoodTaigiKeys.hasLanding(Int(s.key), isInsideRows: isInsideRows) ? index(value.location) : -1
             guard raw == s.raw, !hasActedOnHold else { return }
-            let digit = s.key == 5 && s.digits && result.endpoint == "@double"
+            let digit = s.key == (mode == .tps ? 10 : 5) && s.digits && result.endpoint == "@double"
             let mark = s.key == 18 && s.previous != "@mark" && (result.preview == "-" || s.marks.dropFirst(9).contains(where: { !$0.isEmpty }))
             if digit || mark,
                value.time.timeIntervalSince(start) * 1000 < Double(Self.holdMs(s.key)),

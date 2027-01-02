@@ -25,7 +25,8 @@ internal class GridSettings(
 
     // digits, wheel, tone ring, POJ dot. Older strings carry three more digits (wheel style and
     // tints, removed 2026-12): they are read over and dropped on the next save.
-    val extra = (parts.getOrNull(3) ?: "0100").take(4).padEnd(4, '0')
+    val extra = (parts.getOrNull(3) ?: "0100").let { if (it.length >= 9) it.take(25) else it.take(4).padEnd(4, '0') }
+    val extensions get() = if (extra.length >= 10) extra else extra + "000" + flags[2] + flags[7] + "0"
     val open = entries(parts.getOrNull(4).orEmpty())
     val stopped = entries(parts.getOrNull(5).orEmpty())
     val ring = entries(parts.getOrNull(6).orEmpty(), RING_SLOTS)
@@ -33,6 +34,27 @@ internal class GridSettings(
     /** Only in a string made for the grid ([encodeWith]); the stored one never holds it. */
     val arrangement: GoodTaigiArrangement =
         parts.getOrNull(7)?.let { runCatching { GoodTaigiArrangement.fromJson(JSONObject(it)) }.getOrNull() } ?: GoodTaigiArrangement.STANDARD
+
+    private fun offset(mode: String) =
+        when (mode) {
+            "poj" -> 5
+            "tps" -> 10
+            else -> 0
+        }
+
+    private fun defaultProfiles(): String {
+        val roman = flags[7].toString() + (if (flags[2] == '1')"00" else extensions.substring(4, 6)) + flags[2] + extensions[6]
+        return roman + roman + extensions[8] + "00" + extensions[7] + "0"
+    }
+
+    private val profiles by lazy { if (extensions.length == 25)extensions.drop(10) else defaultProfiles() }
+
+    fun profile(mode: String) = profiles.substring(offset(mode), offset(mode) + 5)
+
+    fun saveProfile(
+        mode: String,
+        bits: String,
+    ) = encode(extra = extensions.take(10) + profiles.replaceRange(offset(mode), offset(mode) + 5, bits))
 
     val showsHints get() = flags[1] == '1'
     val hasLetters get() = flags[4] == '1'
@@ -101,16 +123,19 @@ internal class GridSettings(
             .setKey(-1)
             .setRaw(raw)
             .setMode(mode)
-            .setDialect(flags[2] == '1')
+            .setDialect(profile(mode)[3] == '1')
+            .setDirectNn(mode != "tps" && profile(mode)[1] == '1')
+            .setDirectM(profile(mode)[2] == '1')
+            .setRimeGestures(mode != "tps" && profile(mode)[4] == '1')
             .setKeepEn(flags[3] == '0')
-            .setLetters(hasLetters)
+            .setLetters(hasLetters && mode != "tps")
             .setLeft(left)
             .setLetterCase(letterCase.toProto())
             .setForceLowercaseNasalMarker(!isNasalMarkerUppercaseEnabled)
             .setHanji(isFullWidth)
             .setHideTriples(flags[5] == '0')
             .setTriangle(flags[6] == '1')
-            .setDirectNg(flags[7] == '1')
+            .setDirectNg(profile(mode)[0] == '1')
             .setDigits(hasDigits)
             .setPojDot(extra[3] == '1' && mode == "poj")
             .setToneRing(hasToneRing)

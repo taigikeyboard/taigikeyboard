@@ -410,7 +410,7 @@ private fun CandidateCell(
     val word = item.word
     // First candidate (engine ranker top, index 0) gets the filled keycap-color hint — mirrors
     // the strip + iOS overlay. Keyed on the packer's originalIndex.
-    val isFirstCandidate = item.originalIndex == 0
+    val isFirstCandidate = item.originalIndex == 0 && (onClick != null || focused)
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
 

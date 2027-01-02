@@ -370,7 +370,6 @@ fun SettingsOverlayContent(
                 checked = item.checked,
                 onCheckedChange = {
                     item.onCheckedChange(it)
-                    autoDismissIfNeeded()
                 },
                 labelColor = labelColor,
                 fontFamily = fontFamily,

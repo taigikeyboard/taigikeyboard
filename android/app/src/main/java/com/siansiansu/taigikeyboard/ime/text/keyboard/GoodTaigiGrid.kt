@@ -92,8 +92,9 @@ internal fun KeyboardLayoutData.withGoodTaigiKey(
         rows = rows.map { row ->
             row.flatMap {
                 when (it.code) {
-                    KeyCode.ENTER -> if (mode == KeyboardMode.NUMERIC_ADVANCED) listOf(it) else listOf(key, it)
-                    KeyCode.VIEW_CHARACTERS -> listOf(it.copy(code = KeyCode.VIEW_ENGLISH))
+                    KeyCode.ENTER -> if (mode == KeyboardMode.NUMERIC_ADVANCED) listOf(it) else listOf(if (mode == KeyboardMode.CHARACTERS) KeyData(KeyCode.VIEW_SYMBOLS, type = KeyType.SYSTEM_GUI) else KeyData(KeyCode.VIEW_ENGLISH, type = KeyType.SYSTEM_GUI), it)
+                    KeyCode.VIEW_CHARACTERS -> listOf(if (mode == KeyboardMode.NUMERIC_ADVANCED) it.copy(code = KeyCode.VIEW_ENGLISH) else key)
+                    KeyCode.VIEW_SYMBOLS -> listOf(if (mode == KeyboardMode.CHARACTERS) key else it)
                     replaced -> emptyList()
                     else -> listOf(it)
                 }
@@ -155,6 +156,12 @@ internal fun GoodTaigiGrid(
         GoodTaigiKeys(request, settings, appearance, dimensions, gridHeight)
         if (session.choosing) {
             val prefs = service.prefs
+            val maskHeight = service.resources.getDimension(R.dimen.smartbar_height) * dimensions.smartbarHeightFactor
+            val mask = androidx.compose.ui.graphics
+                .Color(getColorFromAttr(service, R.attr.keyboard_bgColor))
+            Canvas(Modifier.matchParentSize()) {
+                drawRect(mask, Offset(0f, -maskHeight), Size(size.width, maskHeight))
+            }
             HeldCandidatePanel(
                 session.panelWords,
                 session.focused,
@@ -222,7 +229,11 @@ private fun TrailOverlay(
     val context = LocalContext.current
     // By the key text, not night mode: a custom theme looks the same in both.
     val keyText = appearance.colorSettings.keyTextColor ?: remember(context) { getColorFromAttr(context, R.attr.key_fgColor) }
-    GoodTaigiTrailOverlay(trail, if (isDarkArgb(keyText)) GoodTaigiTrail.ON_LIGHT_KEYS else GoodTaigiTrail.ON_DARK_KEYS, modifier)
+    val ink = appearance.colorSettings.gridInk?.let {
+        androidx.compose.ui.graphics
+            .Color(it)
+    } ?: if (isDarkArgb(keyText)) GoodTaigiTrail.ON_LIGHT_KEYS else GoodTaigiTrail.ON_DARK_KEYS
+    GoodTaigiTrailOverlay(trail, ink, modifier, appearance.colorSettings.gridEffect ?: 0)
 }
 
 /** What [GestureOverlay] draws of the touch in progress. */
@@ -256,7 +267,13 @@ private fun GestureOverlay(
     val palette = appearance.colorSettings.calloutPalette
     val panelColor = palette?.first ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_bgColor) }
     val textColor = palette?.second ?: remember(context) { getColorFromAttr(context, R.attr.key_popup_fgColor) }
-    val (highlightColor, highlightTextColor) = appearance.colorSettings.goodTaigiHighlight
+    val colors = appearance.colorSettings
+    val accent = when (appearance.goodTaigiWheelStyle) {
+        GoodTaigiWheelStyle.SECTOR -> colors.gridMint
+        GoodTaigiWheelStyle.BEADS -> colors.gridBead
+        else -> null
+    }
+    val (highlightColor, highlightTextColor) = if (accent != null) colors.copy(goodTaigiHighlightColor = accent).goodTaigiHighlight else colors.goodTaigiHighlight
     // The key popup's 1dp ring, so the wheel and the ruler stand out from keys of the same fill.
     val ringColor = remember(context) { getColorFromAttr(context, R.attr.key_popup_extended_shadowColor) }
     Canvas(modifier) {
@@ -307,7 +324,9 @@ private fun FlickWheel(
     highlightTextColor: Int,
 ) {
     val isWheel = showsWheel && session.labels.size == 9 && session.labels.drop(1).any(String::isNotBlank)
-    val radius = if (isWheel) GoodTaigiWheel.radius(cell) else cell.height * .48f
+    val edge = minOf(session.x, cell.width * 5 - session.x, session.y, cell.height * 4 - session.y)
+    val normal = GoodTaigiWheel.radius(cell)
+    val radius = if (isWheel) normal * (.76f + .24f * (edge / normal.coerceAtLeast(1f)).coerceIn(0f, 1f)) else cell.height * .48f
     val ring = with(LocalDensity.current) { 1.dp.toPx() }
     val half = radius + ring
     val position = remember(session, cell, half) {
@@ -717,14 +736,14 @@ private class GridSession(
                 startY = touch.startY
                 stroke = request.toBuilder().setKey(i).setRaw(raw)
                 if (secondMark) {
-                    stroke?.setPrevious(if (i == 5) "@double" else "@mark")
+                    stroke?.setPrevious(if (i != 18) "@double" else "@mark")
                 } else if (i == landing && continuesStroke(i, endpoint) && touch.time - last < (if (i == 17) 320 else 380) && (history.lastOrNull()?.second == raw || endpoint == "@again" && repeatRaw == raw)) {
                     stroke?.setPrevious(endpoint)
                 }
                 hasRepeatedDelete = false
                 if (i == DELETE_KEY) startDeleteRepeat() else emptyPair = null
                 ime.keyPressVibrate()
-                ime.keyPressSound(
+                service.keyPressSound(
                     KeyData(
                         when (i) {
                             4 -> KeyCode.DELETE
@@ -733,6 +752,7 @@ private class GridSession(
                             else -> 0
                         },
                     ),
+                    grid = true,
                 )
             }
             Phase.CANCELLED -> {
@@ -816,7 +836,7 @@ private class GridSession(
             last = touch.time
             if (s.raw != raw || s.key == DELETE_KEY && hasRepeatedDelete) return
             // Delay only a center tap whose next tap can replace it.
-            val pendingDigit = s.key == 5 && s.digits && result.endpoint == "@double"
+            val pendingDigit = s.key == (if (s.mode == "tps") 10 else 5) && s.digits && result.endpoint == "@double"
             val pendingMark = s.key == 18 && s.previous != "@mark" && (result.preview == "-" || s.marksList.drop(9).any { it.isNotEmpty() })
             if ((pendingMark || pendingDigit) &&
                 touch.elapsed < holdMs(s.key) &&

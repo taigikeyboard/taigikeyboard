@@ -28,6 +28,9 @@ struct GoodTaigiTrail {
         if !startsStroke, let last = points.last?.location, hypot(location.x - last.x, location.y - last.y) < Self.minimumStep {
             return
         }
+        if points.count >= 100 {
+            points.removeFirst()
+        }
         points.append((location, time, startsStroke))
     }
 
@@ -59,6 +62,60 @@ final class GoodTaigiTrailView: UIView {
                 clear()
             }
         }
+    }
+
+    var effect = 0
+    private var previous: CGPoint?
+    private var until: CGFloat = 9
+    private var count = 0
+    private var bursts: [(layer: CALayer, expiry: Double)] = []
+
+    private func burst(_ point: CGPoint, angle: CGFloat, now: Double) {
+        if bursts.count >= 12 {
+            bursts.removeFirst().layer.removeFromSuperlayer()
+        }
+        let group = CALayer()
+        group.position = point
+        layer.addSublayer(group)
+        let duration = effect == 1 ? 0.41 : effect == 2 ? 0.46 : 0.38
+        bursts.append((group, now + duration))
+        let tint = [UIColor.systemPink, .systemOrange, .systemGreen][count % 3]
+        count += 1
+        let rays = effect == 3 ? 4 : 12
+        for j in 0 ..< (rays + (effect == 1 ? 2 : 0)) {
+            let piece = CAShapeLayer()
+            let fruit = j >= rays
+            let direction = fruit ? angle + (j == rays ? 0 : CGFloat.pi) : CGFloat(j) * 2 * .pi / CGFloat(rays)
+            let path = UIBezierPath()
+            if fruit {
+                path.addArc(withCenter: .zero, radius: 10, startAngle: direction, endAngle: direction + .pi, clockwise: true)
+                path.close()
+                piece.fillColor = tint.cgColor
+            } else {
+                path.move(to: .zero)
+                let length: CGFloat = effect == 1 ? 2 : 6
+                path.addLine(to: CGPoint(x: cos(direction) * length, y: sin(direction) * length))
+                piece.strokeColor = (effect == 3 ? UIColor.systemYellow : tint).cgColor
+                piece.lineWidth = 1.8
+            }
+            piece.path = path.cgPath
+            group.addSublayer(piece)
+            let movement = CAKeyframeAnimation(keyPath: "position")
+            movement.values = (0 ... 5).map { index -> NSValue in
+                let t = CGFloat(index) / 5
+                let dx: CGFloat = fruit ? -sin(direction) * 12 : effect == 3 ? 0 : cos(direction) * 22
+                let dy: CGFloat = fruit ? cos(direction) * 12 : effect == 3 ? -16 : sin(direction) * 22
+                return NSValue(cgPoint: CGPoint(x: dx * t, y: dy * t + (effect == 3 ? 0 : 22 * t * t)))
+            }
+            movement.duration = duration
+            piece.add(movement, forKey: "move")
+        }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.duration = duration
+        group.opacity = 0
+        group.add(fade, forKey: "fade")
     }
 
     private var trail = GoodTaigiTrail()
@@ -99,6 +156,24 @@ final class GoodTaigiTrailView: UIView {
     private func add(_ samples: [GoodTaigiTouch]) {
         let now = CACurrentMediaTime()
         for sample in samples {
+            if !isDown {
+                until = 9
+            }
+            if effect != 0, isDown, let last = previous {
+                let dx = sample.location.x - last.x
+                let dy = sample.location.y - last.y
+                let length = hypot(dx, dy)
+                if length > 0 {
+                    var budget = 12
+                    while until <= length, budget > 0 {
+                        burst(CGPoint(x: last.x + dx * until / length, y: last.y + dy * until / length), angle: atan2(dy, dx), now: now)
+                        until += effect == 1 ? 58 : effect == 2 ? 42 : 23
+                        budget -= 1
+                    }
+                    until = max(0, until - length)
+                }
+            }
+            previous = sample.location
             trail.add(sample.location, at: now, startsStroke: !isDown)
             isDown = true
         }
@@ -109,6 +184,8 @@ final class GoodTaigiTrailView: UIView {
     }
 
     private func stop() {
+        bursts.forEach { $0.layer.removeFromSuperlayer() }
+        bursts.removeAll()
         link?.invalidate()
         link = nil
         pieces.forEach { $0.removeFromSuperlayer() }
@@ -118,7 +195,12 @@ final class GoodTaigiTrailView: UIView {
     @objc private func tick() {
         let now = CACurrentMediaTime()
         trail.expire(at: now)
-        if trail.isEmpty {
+        bursts.removeAll { item in
+            guard now >= item.expiry else { return false }
+            item.layer.removeFromSuperlayer()
+            return true
+        }
+        if trail.isEmpty, bursts.isEmpty {
             stop()
         } else {
             draw(trail.segments(at: now))
@@ -152,7 +234,7 @@ final class GoodTaigiTrailView: UIView {
             path.addLine(to: segment.to)
             piece.path = path
             piece.lineWidth = segment.width
-            piece.strokeColor = color?.withAlphaComponent(segment.opacity).cgColor
+            piece.strokeColor = (effect == 3 ? UIColor.systemPurple : color)?.withAlphaComponent(segment.opacity).cgColor
         }
         CATransaction.commit()
     }

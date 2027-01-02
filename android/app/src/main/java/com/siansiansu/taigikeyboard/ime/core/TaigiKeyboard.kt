@@ -638,7 +638,10 @@ class TaigiKeyboard : LifecycleInputMethodService() {
      * Makes a key press sound.
      * Uses playSoundEffect which automatically respects system settings.
      */
-    fun keyPressSound(keyData: KeyData? = null) {
+    fun keyPressSound(
+        keyData: KeyData? = null,
+        grid: Boolean = false,
+    ) {
         if (!prefs.isSoundFeedbackEnabled) return
         val effect =
             when (keyData?.code) {
@@ -647,7 +650,14 @@ class TaigiKeyboard : LifecycleInputMethodService() {
                 KeyCode.ENTER -> AudioManager.FX_KEYPRESS_RETURN
                 else -> AudioManager.FX_KEYPRESS_STANDARD
             }
-        audioManager?.playSoundEffect(effect)
+        if (grid &&
+            android.provider.Settings.System
+                .getInt(contentResolver, android.provider.Settings.System.SOUND_EFFECTS_ENABLED, 1) != 0
+        ) {
+            audioManager?.playSoundEffect(effect, 0.7f)
+        } else {
+            audioManager?.playSoundEffect(effect)
+        }
     }
 
     /**

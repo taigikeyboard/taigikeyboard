@@ -10,6 +10,13 @@ pub(super) const RING: Row<'static> = [
 ];
 
 pub(super) fn tones(s: &Stroke, stop: bool, second: bool) -> Row<'_> {
+    if s.mode == "tps"
+        && !second
+        && !stop
+        && (s.tones.is_empty() || s.tones.iter().take(9).map(String::as_str).eq(OPEN))
+    {
+        return ["1", "--", "2", "6", "3", "7", "␣", "9", "5"];
+    }
     let offset = usize::from(stop) * 18 + usize::from(second) * 9;
     let defaults = if second {
         [""; 9]
@@ -34,6 +41,7 @@ pub(super) fn label(s: &Stroke, v: &str) -> String {
         return match v {
             "--" => crate::tps::TPS_NEUTRAL_MARK.into(),
             // The mark over a coda, as the preedit shows it; a bare dot is the neutral tone.
+            "1" => "ˉ".into(),
             "8" => "◌\u{307}".into(),
             // Tones 1 and 4 have no mark.
             "2" | "3" | "5" | "6" | "7" | "9" => encode(s, v),
@@ -113,7 +121,7 @@ fn tone_value(s: &Stroke, out: &mut Output, v: &str) -> String {
                     || unicode_normalization::char::is_combining_mark(c)
             }) =>
             {
-                return shortcut(s, word)
+                return shortcut(s, word);
             }
             _ => out.literal = word.into(),
         }
@@ -148,6 +156,24 @@ pub(super) fn tone(s: &Stroke, out: &mut Output, x: i32, y: i32, held: bool) {
         out.literal = super::repeat_committed(s);
     }
     out.preview = label(s, v);
+    if s.mode == "tps"
+        && !s
+            .path
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .take(512)
+            .any(|p| p[0].abs_diff(100) < 31 && p[1].unsigned_abs() < 31)
+        && s.raw.is_empty()
+        && matches!(v, "1" | "2" | "3" | "5" | "6" | "7" | "8" | "9" | "--")
+    {
+        out.literal = if matches!(v, "8" | "--") {
+            "˙".into()
+        } else {
+            label(s, v)
+        };
+        return;
+    }
     if bank[1] == "--"
         && s.path
             .as_chunks::<3>()

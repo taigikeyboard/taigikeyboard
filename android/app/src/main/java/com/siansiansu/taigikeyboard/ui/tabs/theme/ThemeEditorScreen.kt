@@ -410,6 +410,35 @@ fun ThemeEditorScreen(
                         )
                         SettingsDivider(Modifier.padding(vertical = 8.dp))
                         WheelStyleRow(draft.goodTaigiWheelStyle) { draft = draft.copy(goodTaigiWheelStyle = it) }
+                        if (draft.goodTaigiWheelStyle != GoodTaigiWheelStyle.CIRCLE) {
+                            val bead = draft.goodTaigiWheelStyle == GoodTaigiWheelStyle.BEADS
+                            ColorSettingRow(
+                                StringKey.LAYOUT_GRID_WHEEL,
+                                (if (bead) draft.colors.gridBead else draft.colors.gridMint) ?: draft.colors.goodTaigiHighlight.first,
+                                { c -> updateColors { if (bead) it.copy(gridBead = c) else it.copy(gridMint = c) } },
+                                { updateColors { if (bead) it.copy(gridBead = null) else it.copy(gridMint = null) } },
+                                { colorPickerTarget = it },
+                            )
+                        }
+                        ColorSettingRow(
+                            StringKey.LAYOUT_GRID_TRAIL,
+                            draft.colors.gridInk ?: 0xff1674df.toInt(),
+                            { c -> updateColors { it.copy(gridInk = c) } },
+                            { updateColors { it.copy(gridInk = null) } },
+                            { colorPickerTarget = it },
+                        )
+                        SegmentedChoiceRow(labels = listOf("素色", "果子", "煙火", "魔法"), selectedIndex = (draft.colors.gridEffect ?: 0).coerceIn(0, 3), onSelect = { effect -> updateColors { it.copy(gridEffect = effect) } })
+                        Row {
+                            for (c in listOf(0xff12b5a1, 0xff1674df, 0xff9157e8, 0xffef509a, 0xffff942b, 0xff191919)) {
+                                androidx.compose.material3.IconButton(onClick = { updateColors { it.copy(gridInk = if (c == 0xff1674df)null else c.toInt()) } }) {
+                                    Text(
+                                        "●",
+                                        color = androidx.compose.ui.graphics
+                                            .Color(c.toInt()),
+                                    )
+                                }
+                            }
+                        }
                         SettingsDivider(Modifier.padding(vertical = 8.dp))
                         SliderRow(
                             label = L10n.themeKeyCornerRadius,

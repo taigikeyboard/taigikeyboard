@@ -439,7 +439,7 @@ class ComposingManager(
      */
     suspend fun fetchContinuousCandidates(): List<ContinuousCandidate> {
         val settings = settingsProvider.current
-        return RustEngineBridge.composingFetchAtPos(
+        val candidates = RustEngineBridge.composingFetchAtPos(
             // Carries the dictionary toggles the Tab3 browse path resolves too
             // (12 source toggles + kautian subcollections) as the fetch's source
             // filter; every dictionary off offers no dictionary candidates (§57).
@@ -449,6 +449,8 @@ class ComposingManager(
             // §34/S22 — invert of the Show Typed Text First setting.
             literalRomanCandidateDisabled = !settings.isLiteralRomanCandidateEnabled,
         )
+        if (settings !is com.siansiansu.taigikeyboard.ime.settings.PrefHelper || !settings.useGridPojDot) return candidates
+        return candidates.map { if ("--" in it.roman) it.copy(roman = it.roman.replace("--", "·")) else it }
     }
 
     /**

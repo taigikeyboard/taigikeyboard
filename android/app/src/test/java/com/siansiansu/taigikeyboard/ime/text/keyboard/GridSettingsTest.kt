@@ -88,4 +88,16 @@ class GridSettingsTest {
         assertEquals(read.extra, saved.extra)
         assertEquals(read.slots, saved.slots)
     }
+
+    @Test
+    fun newAndLegacyProfilesAreSeparate() {
+        val fresh = GridSettings(com.siansiansu.taigikeyboard.ime.settings.GoodTaigiLayoutSelection.DEFAULT_CONFIG)
+        assertEquals("11101", fresh.profile("tl"))
+        assertEquals("11101", fresh.profile("poj"))
+        assertEquals("00010", fresh.profile("tps"))
+        val custom = GridSettings(fresh.saveProfile("poj", "10010"))
+        assertEquals("10010", custom.profile("poj"))
+        assertEquals("11101", custom.profile("tl"))
+        assertEquals("00000", GridSettings("01010").profile("tl"))
+    }
 }

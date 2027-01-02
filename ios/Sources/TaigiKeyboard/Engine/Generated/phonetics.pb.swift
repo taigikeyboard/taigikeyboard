@@ -451,6 +451,21 @@ public nonisolated struct Taigi_Engine_GoodTaigiStroke: @unchecked Sendable {
     set {_uniqueStorage()._committed = newValue}
   }
 
+  public var directNn: Bool {
+    get {_storage._directNn}
+    set {_uniqueStorage()._directNn = newValue}
+  }
+
+  public var directM: Bool {
+    get {_storage._directM}
+    set {_uniqueStorage()._directM = newValue}
+  }
+
+  public var rimeGestures: Bool {
+    get {_storage._rimeGestures}
+    set {_uniqueStorage()._rimeGestures = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1058,7 +1073,7 @@ nonisolated extension Taigi_Engine_ToneVariationList: SwiftProtobuf.Message, Swi
 
 nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GoodTaigiStroke"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0\u{1}digits\0\u{3}poj_dot\0\u{3}tone_ring\0\u{1}tones\0\u{1}ring\0\u{4}\u{2}letter_case\0\u{3}force_lowercase_nasal_marker\0\u{1}committed\0\u{b}page\0\u{c}\u{15}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}mode\0\u{1}key\0\u{1}path\0\u{1}raw\0\u{1}previous\0\u{1}dialect\0\u{3}keep_en\0\u{1}letters\0\u{1}left\0\u{1}shortcuts\0\u{1}hanji\0\u{3}hide_triples\0\u{1}triangle\0\u{3}direct_ng\0\u{1}marks\0\u{1}digits\0\u{3}poj_dot\0\u{3}tone_ring\0\u{1}tones\0\u{1}ring\0\u{4}\u{2}letter_case\0\u{3}force_lowercase_nasal_marker\0\u{1}committed\0\u{3}direct_nn\0\u{3}direct_m\0\u{3}rime_gestures\0\u{b}page\0\u{c}\u{15}\u{1}")
 
   fileprivate class _StorageClass {
     var _mode: String = String()
@@ -1084,6 +1099,9 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
     var _letterCase: Taigi_Engine_LetterCase = .unspecified
     var _forceLowercaseNasalMarker: Bool = false
     var _committed: String = String()
+    var _directNn: Bool = false
+    var _directM: Bool = false
+    var _rimeGestures: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -1117,6 +1135,9 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
       _letterCase = source._letterCase
       _forceLowercaseNasalMarker = source._forceLowercaseNasalMarker
       _committed = source._committed
+      _directNn = source._directNn
+      _directM = source._directM
+      _rimeGestures = source._rimeGestures
     }
   }
 
@@ -1158,6 +1179,9 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
         case 22: try { try decoder.decodeSingularEnumField(value: &_storage._letterCase) }()
         case 23: try { try decoder.decodeSingularBoolField(value: &_storage._forceLowercaseNasalMarker) }()
         case 24: try { try decoder.decodeSingularStringField(value: &_storage._committed) }()
+        case 25: try { try decoder.decodeSingularBoolField(value: &_storage._directNn) }()
+        case 26: try { try decoder.decodeSingularBoolField(value: &_storage._directM) }()
+        case 27: try { try decoder.decodeSingularBoolField(value: &_storage._rimeGestures) }()
         default: break
         }
       }
@@ -1235,6 +1259,15 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
       if !_storage._committed.isEmpty {
         try visitor.visitSingularStringField(value: _storage._committed, fieldNumber: 24)
       }
+      if _storage._directNn != false {
+        try visitor.visitSingularBoolField(value: _storage._directNn, fieldNumber: 25)
+      }
+      if _storage._directM != false {
+        try visitor.visitSingularBoolField(value: _storage._directM, fieldNumber: 26)
+      }
+      if _storage._rimeGestures != false {
+        try visitor.visitSingularBoolField(value: _storage._rimeGestures, fieldNumber: 27)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1267,6 +1300,9 @@ nonisolated extension Taigi_Engine_GoodTaigiStroke: SwiftProtobuf.Message, Swift
         if _storage._letterCase != rhs_storage._letterCase {return false}
         if _storage._forceLowercaseNasalMarker != rhs_storage._forceLowercaseNasalMarker {return false}
         if _storage._committed != rhs_storage._committed {return false}
+        if _storage._directNn != rhs_storage._directNn {return false}
+        if _storage._directM != rhs_storage._directM {return false}
+        if _storage._rimeGestures != rhs_storage._rimeGestures {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -52,6 +52,7 @@ internal class GoodTaigiTrail(
     ) {
         val last = points.lastOrNull()
         if (!startsStroke && last != null && (location - last.location).getDistance() < minimumStep) return
+        if (points.size >= 100) points.removeFirst()
         points += Point(location, time, startsStroke)
     }
 
@@ -84,6 +85,55 @@ internal class GoodTaigiTrailState(
     minimumStep: Float,
 ) {
     private val trail = GoodTaigiTrail(minimumStep)
+    private val scale = minimumStep / GoodTaigiTrail.MINIMUM_STEP
+
+    data class Burst(
+        val p: Offset,
+        val born: Long,
+        val angle: Float,
+        val hue: Int,
+    )
+
+    val bursts = ArrayDeque<Burst>()
+    var effect = 0
+    private var previous: Offset? = null
+    private var until = 9f
+    private var count = 0
+    val lifetime get() = when (effect) {
+        1 -> 410L
+        2 -> 460L
+        else -> 380L
+    }
+
+    fun age(b: Burst) = ((now - b.born).toFloat() / lifetime).coerceIn(0f, 1f)
+
+    private fun record(
+        point: Offset,
+        time: Long,
+        start: Boolean,
+    ) {
+        val last = previous
+        previous = point
+        if (start || last == null) {
+            until = 9f
+            return
+        }
+        if (effect == 0)return
+        val d = point - last
+        val length = d.getDistance() / scale
+        if (length <= 0)return
+        var budget = 12
+        while (until <= length && budget-- > 0) {
+            if (bursts.size >= 12)bursts.removeFirst()
+            bursts.addLast(Burst(last + d * (until / length), time, kotlin.math.atan2(d.y, d.x), count++ % 3))
+            until += when (effect) {
+                1 -> 58f
+                2 -> 42f
+                else -> 23f
+            }
+        }
+        until = (until - length).coerceAtLeast(0f)
+    }
 
     /** Whether there is something to draw: the overlay asks for frames only then. */
     var isActive by mutableStateOf(false)
@@ -92,21 +142,29 @@ internal class GoodTaigiTrailState(
 
     fun show(event: GoodTaigiTouchTracker.Event) {
         // The system's Remove animations.
-        if (!ValueAnimator.areAnimatorsEnabled()) return
-        if (event.phase == GoodTaigiTouchTracker.Phase.CANCELLED) {
+
+        if (!ValueAnimator.areAnimatorsEnabled() || event.phase == GoodTaigiTouchTracker.Phase.CANCELLED) {
+            bursts.clear()
+            previous = null
             trail.clear()
             isActive = false
             return
         }
         val time = SystemClock.uptimeMillis()
-        for (touch in event.touches) trail.add(Offset(touch.x, touch.y), time, startsStroke = event.phase == GoodTaigiTouchTracker.Phase.BEGAN)
-        isActive = !trail.isEmpty
+        event.touches.forEachIndexed { index, touch ->
+            val p = Offset(touch.x, touch.y)
+            val start = index == 0 && event.phase == GoodTaigiTouchTracker.Phase.BEGAN
+            trail.add(p, time, start)
+            record(p, time, start)
+        }
+        isActive = !trail.isEmpty || bursts.isNotEmpty()
     }
 
     fun advance() {
         now = SystemClock.uptimeMillis()
         trail.expire(now)
-        isActive = !trail.isEmpty
+        bursts.removeAll { now - it.born >= lifetime }
+        isActive = !trail.isEmpty || bursts.isNotEmpty()
     }
 
     fun segments() = trail.segments(now)
@@ -118,7 +176,9 @@ internal fun GoodTaigiTrailOverlay(
     state: GoodTaigiTrailState,
     color: Color,
     modifier: Modifier,
+    effect: Int = 0,
 ) {
+    androidx.compose.runtime.SideEffect { state.effect = effect }
     LaunchedEffect(state, state.isActive) {
         while (state.isActive) withFrameMillis { state.advance() }
     }
@@ -126,7 +186,40 @@ internal fun GoodTaigiTrailOverlay(
     // A layer of its own, or every frame would draw the keys again.
     Canvas(modifier.graphicsLayer()) {
         for (segment in state.segments()) {
-            drawLine(color, segment.from, segment.to, segment.width * density, StrokeCap.Round, alpha = segment.opacity)
+            drawLine(if (effect == 3) Color(0xff9654ed) else color, segment.from, segment.to, segment.width * density, StrokeCap.Round, alpha = segment.opacity)
+            if (effect == 3) drawLine(Color.White, segment.from, segment.to, density, alpha = segment.opacity)
+        }
+        for (b in state.bursts) {
+            val t = state.age(b)
+            val ink = when (b.hue) {
+                0 -> Color(0xffff5476)
+                1 -> Color(0xffffae35)
+                else -> Color(0xff45d699)
+            }
+            val center = b.p + Offset(0f, (if (effect == 3)-16f * t else 22f * t * t) * density)
+            if (effect == 1) {
+                for (sign in listOf(-1, 1)) {
+                    val delta = Offset(-kotlin.math.sin(b.angle), kotlin.math.cos(b.angle)) * sign.toFloat() * (1 + 12 * t) * density
+                    val r = 10 * density
+                    drawArc(
+                        ink,
+                        b.angle * 57.296f + if (sign < 0)180 else 0,
+                        180f,
+                        true,
+                        center + delta - Offset(r, r),
+                        androidx.compose.ui.geometry
+                            .Size(2 * r, 2 * r),
+                        alpha = 1 - t,
+                    )
+                }
+            }
+            val rays = if (effect == 3)4 else 12
+            repeat(rays) { j ->
+                val a = j * 6.283185f / rays
+                val ray = Offset(kotlin.math.cos(a), kotlin.math.sin(a)) * density
+                val end = if (effect == 3)7f * (1 - t) else 5 + 20 * t
+                drawLine(if (effect == 3) Color(0xffffcb47) else ink, center + ray * (if (effect == 3)0f else end - if (effect == 1)2f else 6f), center + ray * end, 1.8f * density, StrokeCap.Round, alpha = 1 - t)
+            }
         }
     }
 }

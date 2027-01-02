@@ -1243,6 +1243,84 @@ public  final class GoodTaigiStroke extends
 
   }
 
+  public static final int DIRECT_NN_FIELD_NUMBER = 25;
+  private boolean directNn_;
+  /**
+   * <code>bool direct_nn = 25;</code>
+   * @return The directNn.
+   */
+  @java.lang.Override
+  public boolean getDirectNn() {
+    return directNn_;
+  }
+  /**
+   * <code>bool direct_nn = 25;</code>
+   * @param value The directNn to set.
+   */
+  private void setDirectNn(boolean value) {
+
+    directNn_ = value;
+  }
+  /**
+   * <code>bool direct_nn = 25;</code>
+   */
+  private void clearDirectNn() {
+
+    directNn_ = false;
+  }
+
+  public static final int DIRECT_M_FIELD_NUMBER = 26;
+  private boolean directM_;
+  /**
+   * <code>bool direct_m = 26;</code>
+   * @return The directM.
+   */
+  @java.lang.Override
+  public boolean getDirectM() {
+    return directM_;
+  }
+  /**
+   * <code>bool direct_m = 26;</code>
+   * @param value The directM to set.
+   */
+  private void setDirectM(boolean value) {
+
+    directM_ = value;
+  }
+  /**
+   * <code>bool direct_m = 26;</code>
+   */
+  private void clearDirectM() {
+
+    directM_ = false;
+  }
+
+  public static final int RIME_GESTURES_FIELD_NUMBER = 27;
+  private boolean rimeGestures_;
+  /**
+   * <code>bool rime_gestures = 27;</code>
+   * @return The rimeGestures.
+   */
+  @java.lang.Override
+  public boolean getRimeGestures() {
+    return rimeGestures_;
+  }
+  /**
+   * <code>bool rime_gestures = 27;</code>
+   * @param value The rimeGestures to set.
+   */
+  private void setRimeGestures(boolean value) {
+
+    rimeGestures_ = value;
+  }
+  /**
+   * <code>bool rime_gestures = 27;</code>
+   */
+  private void clearRimeGestures() {
+
+    rimeGestures_ = false;
+  }
+
   public static com.siansiansu.taigikeyboard.engine.proto.GoodTaigiStroke parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2590,6 +2668,90 @@ public  final class GoodTaigiStroke extends
       return this;
     }
 
+    /**
+     * <code>bool direct_nn = 25;</code>
+     * @return The directNn.
+     */
+    @java.lang.Override
+    public boolean getDirectNn() {
+      return instance.getDirectNn();
+    }
+    /**
+     * <code>bool direct_nn = 25;</code>
+     * @param value The directNn to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirectNn(boolean value) {
+      copyOnWrite();
+      instance.setDirectNn(value);
+      return this;
+    }
+    /**
+     * <code>bool direct_nn = 25;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirectNn() {
+      copyOnWrite();
+      instance.clearDirectNn();
+      return this;
+    }
+
+    /**
+     * <code>bool direct_m = 26;</code>
+     * @return The directM.
+     */
+    @java.lang.Override
+    public boolean getDirectM() {
+      return instance.getDirectM();
+    }
+    /**
+     * <code>bool direct_m = 26;</code>
+     * @param value The directM to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDirectM(boolean value) {
+      copyOnWrite();
+      instance.setDirectM(value);
+      return this;
+    }
+    /**
+     * <code>bool direct_m = 26;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDirectM() {
+      copyOnWrite();
+      instance.clearDirectM();
+      return this;
+    }
+
+    /**
+     * <code>bool rime_gestures = 27;</code>
+     * @return The rimeGestures.
+     */
+    @java.lang.Override
+    public boolean getRimeGestures() {
+      return instance.getRimeGestures();
+    }
+    /**
+     * <code>bool rime_gestures = 27;</code>
+     * @param value The rimeGestures to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRimeGestures(boolean value) {
+      copyOnWrite();
+      instance.setRimeGestures(value);
+      return this;
+    }
+    /**
+     * <code>bool rime_gestures = 27;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRimeGestures() {
+      copyOnWrite();
+      instance.clearRimeGestures();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:taigi.engine.GoodTaigiStroke)
   }
   @java.lang.Override
@@ -2629,12 +2791,16 @@ public  final class GoodTaigiStroke extends
             "letterCase_",
             "forceLowercaseNasalMarker_",
             "committed_",
+            "directNn_",
+            "directM_",
+            "rimeGestures_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0000\u0001\u0018\u0017\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
+              "\u0000\u001a\u0000\u0000\u0001\u001b\u001a\u0000\u0005\u0000\u0001\u0208\u0002\u0004" +
               "\u0003/\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0007\t\u0007\n\u021a\u000b" +
               "\u0007\f\u0007\r\u0007\u000e\u0007\u000f\u021a\u0010\u0007\u0011\u0007\u0012\u0007" +
-              "\u0013\u021a\u0014\u021a\u0016\f\u0017\u0007\u0018\u0208";
+              "\u0013\u021a\u0014\u021a\u0016\f\u0017\u0007\u0018\u0208\u0019\u0007\u001a\u0007" +
+              "\u001b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

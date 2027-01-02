@@ -63,7 +63,7 @@ public extension RustEngineBridge {
         /// input mode (TL, or POJ-display in POJ mode). UI reads
         /// `displayText` for commit / `user_frequency.db` writes and
         /// `roman` only for cell-title display.
-        public let roman: String
+        public var roman: String
         /// v3.5.8 Phase 9 Item 5 — hanji display sidechannel. `nil`
         /// iff the proto3 `optional string hanji` was absent on the
         /// wire (roman-only candidate). Present-empty is treated as

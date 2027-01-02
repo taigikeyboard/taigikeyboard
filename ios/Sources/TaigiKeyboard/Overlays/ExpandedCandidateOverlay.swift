@@ -141,7 +141,7 @@ struct ExpandedCandidateOverlay: View {
                     contentHasSubtitles: contentHasSubtitles,
                     isTPSLayout: isTPSLayout,
                     isSelected: selectedCandidateIndex == item.originalIndex,
-                    isFirstCandidate: item.originalIndex == 0,
+                    isFirstCandidate: item.originalIndex == 0 && selectedCandidateIndex <= 0,
                     onTap: { suggestion in
                         onSuggestionTap(suggestion)
                         onCollapse()

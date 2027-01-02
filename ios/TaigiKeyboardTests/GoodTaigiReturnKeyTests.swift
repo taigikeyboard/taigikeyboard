@@ -47,7 +47,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
     func testEnglish_hasItsOwnKeyBackToTheGridAndKeepsTheOthersInPlace() {
         let ordinary = bottomRow(.alphabetic, mode: .english, isGridOn: false)
         let row = bottomRow(.alphabetic, mode: .english, isGridOn: true)
-        XCTAssertEqual(row.map(\.action), ordinary.dropLast().map(\.action) + [.goodTaigi, .primary(.return)])
+        XCTAssertEqual(row.map(\.action), [.goodTaigi] + ordinary.dropFirst().dropLast().map(\.action) + [.keyboardType(.numeric), .primary(.return)])
         // The two keys share the wide Return's room, so Space stays as it is.
         func fraction(_ item: KeyboardLayoutItem?) -> CGFloat {
             guard case let .percentage(value) = item?.size.width else { return 0 }
@@ -63,7 +63,7 @@ final class GoodTaigiReturnKeyTests: XCTestCase {
                 let ordinary = bottomRow(type, mode: mode, isGridOn: false).map(\.action)
                 XCTAssertEqual(ordinary.first, .keyboardType(.alphabetic))
                 let kept = ordinary.dropFirst().dropLast().filter { $0 != .custom(named: "translate") }
-                XCTAssertEqual(row, [.goodTaigiEnglish] + kept + [.goodTaigi, .primary(.return)])
+                XCTAssertEqual(row, [.goodTaigi] + kept + [.goodTaigiEnglish, .primary(.return)])
             }
         }
     }

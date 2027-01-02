@@ -116,7 +116,7 @@ final class ButtonTextProvider {
         case .settings:
             nil
         case .goodTaigi:
-            "台"
+            "滑"
         case let .custom(name):
             name == "translate" ? nil : name
         default:

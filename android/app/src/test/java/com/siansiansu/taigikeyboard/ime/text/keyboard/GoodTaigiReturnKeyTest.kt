@@ -24,7 +24,7 @@ class GoodTaigiReturnKeyTest {
     @Test
     fun english_hasAKeyBackToTheGridInTheRoomOfTheEmojiKey() {
         assertEquals(
-            listOf(KeyCode.VIEW_SYMBOLS, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER),
+            listOf(KeyCode.VIEW_GOOD_TAIGI, KeyCode.SPACE, KeyCode.VIEW_SYMBOLS, KeyCode.ENTER),
             bottomRow(
                 KeyboardMode.CHARACTERS,
                 "english",
@@ -38,7 +38,7 @@ class GoodTaigiReturnKeyTest {
 
     @Test
     fun symbolPages_haveItInPlaceOfTheScriptKeyAndLeadToEnglish() {
-        val expected = listOf(KeyCode.VIEW_ENGLISH, KeyCode.SPACE, KeyCode.VIEW_GOOD_TAIGI, KeyCode.ENTER)
+        val expected = listOf(KeyCode.VIEW_GOOD_TAIGI, KeyCode.SPACE, KeyCode.VIEW_ENGLISH, KeyCode.ENTER)
         for (mode in listOf(KeyboardMode.SYMBOLS, KeyboardMode.SYMBOLS2)) {
             for (inputMode in listOf("english", "tl")) {
                 // Romanization Only and TPS drop the script key before.

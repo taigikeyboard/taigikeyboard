@@ -93,6 +93,7 @@ struct GoodTaigiTouchTracker<ID: Equatable> {
 struct GoodTaigiTouchSurface: UIViewRepresentable {
     /// Nil leaves no trail.
     let trailColor: Color?
+    var trailEffect: Int = 0
     let keepsCurrent: () -> Bool
     let onEvent: (GoodTaigiTouchTracker<ObjectIdentifier>.Event) -> Void
 
@@ -110,6 +111,7 @@ struct GoodTaigiTouchSurface: UIViewRepresentable {
     }
 
     func updateUIView(_: UIView, context: Context) {
+        context.coordinator.trail.effect = trailEffect
         context.coordinator.trail.color = trailColor.map { UIColor($0) }
         context.coordinator.keepsCurrent = keepsCurrent
         context.coordinator.onEvent = onEvent

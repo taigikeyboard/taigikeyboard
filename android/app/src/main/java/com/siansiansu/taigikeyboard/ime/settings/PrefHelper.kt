@@ -345,6 +345,14 @@ class PrefHelper(
     @Volatile
     var isSplitKeyboardShown = false
 
+    internal val useGridPojDot: Boolean
+        get() = inputMode == "poj" &&
+            !isSplitKeyboardShown &&
+            GoodTaigiLayoutSelection.isGridOn(goodTaigi) &&
+            com.siansiansu.taigikeyboard.ime.text.keyboard
+                .GridSettings(goodTaigi)
+                .extra[3] == '1'
+
     fun observeGoodTaigi(): Flow<String> =
         dataStore.data
             .map { it[PreferenceKeys.GOOD_TAIGI] ?: GoodTaigiLayoutSelection.DEFAULT_CONFIG }
@@ -463,7 +471,21 @@ class PrefHelper(
 
     var autoCapitalizationEnabled: Boolean by preference(PreferenceKeys.AUTO_CAPITALIZATION_ENABLED, true)
 
-    override var isAutoSpaceEnabled: Boolean by preference(PreferenceKeys.AUTO_SPACE_ENABLED, false)
+    override var isAutoSpaceEnabled: Boolean
+        get() = cached(
+            PreferenceKeys.AUTO_SPACE_ENABLED,
+            !isSplitKeyboardShown &&
+                inputMode != "english" &&
+                goodTaigi.startsWith("1") &&
+                goodTaigi
+                    .split('\u001e')
+                    .getOrNull(3)
+                    .orEmpty()
+                    .getOrNull(9) == '1',
+        )
+        set(value) {
+            updateCacheAndPersist(PreferenceKeys.AUTO_SPACE_ENABLED, value)
+        }
 
     override var isHanLoAutoSpaceEnabled: Boolean by preference(PreferenceKeys.HAN_LO_AUTO_SPACE_ENABLED, false)
 

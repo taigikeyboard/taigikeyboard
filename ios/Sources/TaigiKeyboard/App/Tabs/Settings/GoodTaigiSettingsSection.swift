@@ -11,6 +11,10 @@ struct GoodTaigiSettingsSection: View {
             ForEach(switches.rows(lang)) { row in
                 Toggle(row.label, isOn: row.isOn)
             }
+            .alert(switches.explanation, isPresented: switches.alertVisible) {
+                Button(action: { switches.accept() }) { Text(verbatim: "換") }
+                Button(role: .cancel, action: {}) { Text(verbatim: "照舊") }
+            }
         } header: {
             Text(lang.string(.layoutGoodTaigi)).font(AppStyle.sectionHeaderFont)
         }

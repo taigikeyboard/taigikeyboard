@@ -116,6 +116,7 @@ struct ThemeEditorView: View {
                         .pickerStyle(.segmented)
                         .labelsHidden()
                     }
+                    gridEffects
                     sliderRow(lang.string(.themeKeyCornerRadius), \.keyCornerRadius,
                               ThemeSliderRanges.radius, ThemeSliderRanges.radiusStep)
                     if keyStyle != .clean {
@@ -325,6 +326,31 @@ struct ThemeEditorView: View {
                     previewSwitch
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)
+                }
+            }
+        }
+    }
+
+    private var gridEffects: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if viewModel.appearance.goodTaigiWheelStyle == .sector {
+                colorRow("薄荷", \.gridMint)
+            } else if viewModel.appearance.goodTaigiWheelStyle == .beads {
+                colorRow("圓粒", \.gridBead)
+            }
+            Text(lang.string(.layoutGridTrail))
+            Picker(lang.string(.layoutGridTrail), selection: Binding(get: { viewModel.appearance.colors.gridEffect ?? 0 }, set: { viewModel.appearance.colors.gridEffect = $0 })) {
+                Text(verbatim: "素色").tag(0)
+                Text(verbatim: "果子").tag(1)
+                Text(verbatim: "煙火").tag(2)
+                Text(verbatim: "魔法").tag(3)
+            }.pickerStyle(.segmented)
+            colorRow(lang.string(.layoutGridTrail), \.gridInk)
+            HStack {
+                ForEach([0x12B5A1, 0x1674DF, 0x9157E8, 0xEF509A, 0xFF942B, 0x191919], id: \.self) { value in
+                    Button { viewModel.appearance.colors.gridInk = value == 0x1674DF ? nil : CodableColor(hex: UInt32(value)) } label: {
+                        Circle().fill(CodableColor(hex: UInt32(value)).color).frame(width: 24, height: 24)
+                    }.buttonStyle(.plain)
                 }
             }
         }
