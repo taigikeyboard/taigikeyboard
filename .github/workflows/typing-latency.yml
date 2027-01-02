@@ -1,7 +1,8 @@
 name: Typing latency
 
 # Whether main answers every key as fast as RIME (tools/typing_latency.py)
-# on every platform, and draws it in time on the platforms with a `-UI` job.
+# on every platform, and draws it in time on macOS. The web version is measured
+# too, and held to no limit.
 # Every other run on main posts its times to #performance (secret
 # DISCORD_PERFORMANCE_WEBHOOK), for reference: a time over its limit fails
 # nothing. The full tables are in the run's summary.
@@ -209,7 +210,7 @@ jobs:
             echo "::warning::DISCORD_PERFORMANCE_WEBHOOK not set; skipping"
             exit 0
           fi
-          python3 tools/typing_latency_report.py --url "$URL" --commit "$GITHUB_SHA" \
+          python3 tools/typing_latency_report.py --url "$URL" \
             Linux=reports/Linux Windows=reports/Windows macOS=reports/macOS \
             iOS=reports/iOS Android=reports/Android Web=reports/Web \
             --ui macOS=reports/macOS-UI Web=reports/Web-UI > message.json

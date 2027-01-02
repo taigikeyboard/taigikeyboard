@@ -1,7 +1,8 @@
 // The measure of typing-latency-ui.mjs on RIME's own page, which
 // tools/rime_baseline/build.sh puts in the folder the first argument names.
 // Its engine runs in a worker, so a key's handlers end when the page changes.
-// The limits of our page come from it (docs/architecture/typing-latency.md).
+// The limits of the macOS candidate window come from it
+// (docs/architecture/typing-latency.md).
 
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";

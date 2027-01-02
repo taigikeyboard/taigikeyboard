@@ -1,7 +1,7 @@
 // One timed pass over the desktop benchmark's keystrokes through the shipped
 // wasm, in Node: the same JavaScript engine as Chrome and Edge. Each key is
 // what the page does for one: `keyDown`, then parse the reply it draws from.
-// `tools/typing_latency.py` runs it and holds the budget.
+// `tools/typing_latency.py` runs it.
 
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
