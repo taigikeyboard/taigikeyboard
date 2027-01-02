@@ -48927,7 +48927,7 @@ tín動,tín-tāng,False,False,0,False,25,tín-tāng,tin2tang7,tin2tang7,ㄉㄧ�
 房產,pâng-sán,False,False,0,False,25,pâng-sán,pang5san2,pang5san2,ㄅㄤˊㄙㄢˋ,,pangsan,pangsan,ㄅㄤㄙㄢ,,ps,ps,ㄅㄙ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 房祧,pâng-thiāu,False,False,0,False,25,pâng-thiāu,pang5thiau7,pang5thiau7,ㄅㄤˊㄊㄧㄠ˫,,pangthiau,pangthiau,ㄅㄤㄊㄧㄠ,,pth,pth,ㄅㄊ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 房科,pâng-khe,False,False,0,False,25,pâng-khe,pang5khe1,pang5khe1,ㄅㄤˊㄎㆤ,,pangkhe,pangkhe,ㄅㄤㄎㆤ,,pkh,pkh,ㄅㄎ,,False,False,False,False,False,False,True,False,False,False,False,False,False
-房租,pâng-tsoo,False,False,0,False,25,pâng-cho͘,pang5tsoo1,pang5choo1,ㄅㄤˊㄗㆦ,,pangtsoo,pangchoo,ㄅㄤㄗㆦ,,pts,pch,ㄅㄗ,,False,False,False,False,False,True,False,False,False,False,False,False,False
+房租,pâng-tsoo,True,False,0,False,25,pâng-cho͘,pang5tsoo1,pang5choo1,ㄅㄤˊㄗㆦ,,pangtsoo,pangchoo,ㄅㄤㄗㆦ,,pts,pch,ㄅㄗ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 房稅,pâng-sè,False,False,0,False,25,pâng-sè,pang5se3,pang5se3,ㄅㄤˊㄙㆤ˪,,pangse,pangse,ㄅㄤㄙㆤ,,ps,ps,ㄅㄙ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 房舍,pâng-sià,False,False,0,False,25,pâng-sià,pang5sia3,pang5sia3,ㄅㄤˊㄒㄧㄚ˪,,pangsia,pangsia,ㄅㄤㄒㄧㄚ,,ps,ps,ㄅㄒ,,False,False,False,False,False,True,False,False,False,False,False,False,False
 房親,pâng-tshin,False,False,0,False,25,pâng-chhin,pang5tshin1,pang5chhin1,ㄅㄤˊㄑㄧㄣ,,pangtshin,pangchhin,ㄅㄤㄑㄧㄣ,,ptsh,pchh,ㄅㄑ,,False,False,False,False,False,False,True,False,False,False,False,False,False
@@ -105726,6 +105726,7 @@ tàu跤手,tàu-kha-tshiú,False,False,0,False,16,tàu-kha-chhiú,tau3kha1tshiu2
 占買加,tsiam-mái-ka,False,False,0,False,16,chiam-mái-ka,tsiam1mai2ka1,chiam1mai2ka1,ㄐㄧㆰㄇㄞˋㄍㄚ,,tsiammaika,chiammaika,ㄐㄧㆰㄇㄞㄍㄚ,,tsmk,chmk,ㄐㄇㄍ,,False,True,False,True,False,False,False,False,False,False,False,False,False
 占買甲,tsiam-mái-kah,False,False,0,False,16,chiam-mái-kah,tsiam1mai2kah4,chiam1mai2kah4,ㄐㄧㆰㄇㄞˋㄍㄚㆷ,,tsiammaikah,chiammaikah,ㄐㄧㆰㄇㄞㄍㄚㆷ,,tsmk,chmk,ㄐㄇㄍ,,False,True,False,True,False,False,False,False,False,False,False,False,False
 占買角,tsiam-mái-kak,False,False,0,False,16,chiam-mái-kak,tsiam1mai2kak4,chiam1mai2kak4,ㄐㄧㆰㄇㄞˋㄍㄚㆻ,,tsiammaikak,chiammaikak,ㄐㄧㆰㄇㄞㄍㄚㆻ,,tsmk,chmk,ㄐㄇㄍ,,False,False,False,True,False,False,False,False,False,False,False,False,False
+占風頭,tsiàm-hong-thâu,True,False,0,False,16,chiàm-hong-thâu,tsiam3hong1thau5,chiam3hong1thau5,ㄐㄧㆰ˪ㄏㆲㄊㄠˊ,,tsiamhongthau,chiamhongthau,ㄐㄧㆰㄏㆲㄊㄠ,,tshth,chhth,ㄐㄏㄊ,,True,False,False,False,False,False,False,False,False,False,False,False,False
 卡丁車,khá-ting-tshia,False,False,0,False,16,khá-teng-chhia,kha2ting1tshia1,kha2teng1chhia1,ㄎㄚˋㄉㄧㄥㄑㄧㄚ,,khatingtshia,khatengchhia,ㄎㄚㄉㄧㄥㄑㄧㄚ,,khttsh,khtchh,ㄎㄉㄑ,,False,False,False,True,False,False,False,False,False,False,False,False,False
 卡停仔,khah-thîng-á,True,False,0,False,16,khah-thêng-á,khah4thing5a2,khah4theng5a2,ㄎㄚㆷㄊㄧㄥˊㄚˋ,,khahthinga,khahthenga,ㄎㄚㆷㄊㄧㄥㄚ,,khtha,khtha,ㄎㄊㄚ,,True,True,False,False,False,False,False,False,False,False,False,False,False
 卡咪龜,khah-mi-ku,False,False,0,False,16,khah-mi-ku,khah4mi1ku1,khah4mi1ku1,ㄎㄚㆷㄇㄧㄍㄨ,,khahmiku,khahmiku,ㄎㄚㆷㄇㄧㄍㄨ,,khmk,khmk,ㄎㄇㄍ,,False,True,False,True,False,False,False,False,False,False,False,False,False
@@ -162309,7 +162310,7 @@ si-lí-khóng 筅,si-lí-khóng-tshíng,False,False,0,False,12,si-lí-khóng-chh
 夯狂,giâ-kông,False,False,0,False,1,giâ-kông,gia5kong5,gia5kong5,ㆣㄧㄚˊㄍㆲˊ,,giakong,giakong,ㆣㄧㄚㄍㆲ,,gk,gk,ㆣㄍ,,False,False,False,False,False,False,False,False,False,False,False,False,True
 夯頭,giâ-thâu,False,False,0,False,1,giâ-thâu,gia5thau5,gia5thau5,ㆣㄧㄚˊㄊㄠˊ,,giathau,giathau,ㆣㄧㄚㄊㄠ,,gth,gth,ㆣㄊ,,False,False,False,False,False,False,True,False,False,False,False,False,False
 失倍,sit-puê,False,False,0,False,1,sit-pôe,sit4pue5,sit4poe5,ㄒㄧㆵㄅㄨㆤˊ,,sitpue,sitpoe,ㄒㄧㆵㄅㄨㆤ,,sp,sp,ㄒㄅ,,False,False,False,False,False,False,False,False,False,False,False,False,True
-失勢,sit-sè,False,False,0,False,1,sit-sè,sit4se3,sit4se3,ㄒㄧㆵㄙㆤ˪,,sitse,sitse,ㄒㄧㆵㄙㆤ,,ss,ss,ㄒㄙ,,False,False,False,False,False,False,True,False,False,False,False,False,False
+失勢,sit-sè,True,False,0,False,1,sit-sè,sit4se3,sit4se3,ㄒㄧㆵㄙㆤ˪,,sitse,sitse,ㄒㄧㆵㄙㆤ,,ss,ss,ㄒㄙ,,True,False,False,False,False,False,True,False,False,False,False,False,False
 失悞,sit-gōo,False,False,0,False,1,sit-gō͘,sit4goo7,sit4goo7,ㄒㄧㆵㆣㆦ˫,,sitgoo,sitgoo,ㄒㄧㆵㆣㆦ,,sg,sg,ㄒㆣ,,False,False,False,False,False,False,False,False,False,False,False,False,True
 失戀,sit-luân,True,False,0,False,1,sit-loân,sit4luan5,sit4loan5,ㄒㄧㆵㄌㄨㄢˊ,,sitluan,sitloan,ㄒㄧㆵㄌㄨㄢ,,sl,sl,ㄒㄌ,,True,False,False,False,False,True,False,False,False,False,False,False,False
 失日,sit-ji̍t,False,False,0,False,1,sit-ji̍t,sit4jit8,sit4jit8,ㄒㄧㆵㆢㄧㆵ̇,,sitjit,sitjit,ㄒㄧㆵㆢㄧㆵ,,sj,sj,ㄒㆢ,,False,False,False,True,False,False,False,False,False,False,False,False,False

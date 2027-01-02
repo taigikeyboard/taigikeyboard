@@ -23894,6 +23894,7 @@ hòo-sia̍h,戽杓,True,False,0,False,25,hò͘-sia̍h,hoo3siah8,hoo3siah8,ㄏㆦ
 hòo-tsuí,戽水,True,False,0,False,25,hò͘-chúi,hoo3tsui2,hoo3chui2,ㄏㆦ˪ㄗㄨㄧˋ,,hootsui,hoochui,ㄏㆦㄗㄨㄧ,,hts,hch,ㄏㄗ,,True,False
 pâng-ok,房屋,True,False,0,False,25,pâng-ok,pang5ok4,pang5ok4,ㄅㄤˊㆦㆻ,,pangok,pangok,ㄅㄤㆦㆻ,,po,po,ㄅㆦ,,True,False
 pâng-tshī,房市,True,False,0,False,25,pâng-chhī,pang5tshi7,pang5chhi7,ㄅㄤˊㄑㄧ˫,,pangtshi,pangchhi,ㄅㄤㄑㄧ,,ptsh,pchh,ㄅㄑ,,True,False
+pâng-tsoo,房租,True,False,0,False,25,pâng-cho͘,pang5tsoo1,pang5choo1,ㄅㄤˊㄗㆦ,,pangtsoo,pangchoo,ㄅㄤㄗㆦ,,pts,pch,ㄅㄗ,,True,False
 pâng-thâu,房頭,True,False,0,False,25,pâng-thâu,pang5thau5,pang5thau5,ㄅㄤˊㄊㄠˊ,,pangthau,pangthau,ㄅㄤㄊㄠ,,pth,pth,ㄅㄊ,,True,False
 sóo-tik,所得,True,False,0,False,25,só͘-tek,soo2tik4,soo2tek4,ㄙㆦˋㄉㄧㆻ,,sootik,sootek,ㄙㆦㄉㄧㆻ,,st,st,ㄙㄉ,,True,False
 sóo-tit,所得,False,True,0,False,25,só͘-tit,soo2tit4,soo2tit4,ㄙㆦˋㄉㄧㆵ,,sootit,sootit,ㄙㆦㄉㄧㆵ,,st,st,ㄙㄉ,,True,False
@@ -38089,6 +38090,7 @@ phok-sū-phok,博士博,True,False,0,False,16,phok-sū-phok,phok4su7phok4,phok4s
 phok-bu̍t-kuán,博物館,True,False,0,False,16,phok-bu̍t-koán,phok4but8kuan2,phok4but8koan2,ㄆㆦㆻㆠㄨㆵ̇ㄍㄨㄢˋ,,phokbutkuan,phokbutkoan,ㄆㆦㆻㆠㄨㆵㄍㄨㄢ,,phbk,phbk,ㄆㆠㄍ,,True,False
 pok-tshiam-si,卜籤詩,True,False,0,False,16,pok-chhiam-si,pok4tshiam1si1,pok4chhiam1si1,ㄅㆦㆻㄑㄧㆰㄒㄧ,,poktshiamsi,pokchhiamsi,ㄅㆦㆻㄑㄧㆰㄒㄧ,,ptshs,pchhs,ㄅㄑㄒ,,True,False
 tsiàm-iú-lu̍t,占有率,True,False,0,False,16,chiàm-iú-lu̍t,tsiam3iu2lut8,chiam3iu2lut8,ㄐㄧㆰ˪ㄧㄨˋㄌㄨㆵ̇,,tsiamiulut,chiamiulut,ㄐㄧㆰㄧㄨㄌㄨㆵ,,tsil,chil,ㄐㄧㄌ,,True,False
+tsiàm-hong-thâu,占風頭,True,False,0,False,16,chiàm-hong-thâu,tsiam3hong1thau5,chiam3hong1thau5,ㄐㄧㆰ˪ㄏㆲㄊㄠˊ,,tsiamhongthau,chiamhongthau,ㄐㄧㆰㄏㆲㄊㄠ,,tshth,chhth,ㄐㄏㄊ,,True,False
 báu--sí--ah,卯死矣,True,False,0,False,16,báu--sí--ah,bau2si2ah4,bau2si2ah4,ㆠㄠˋㄒㄧˋㄚㆷ,,bausiah,bausiah,ㆠㄠㄒㄧㄚㆷ,,bsa,bsa,ㆠㄒㄚ,,True,False
 sià-sì-tsiūnn,卸世上,True,False,0,False,16,sià-sì-chiūⁿ,sia3si3tsiunn7,sia3si3chiunn7,ㄒㄧㄚ˪ㄒㄧ˪ㄐㄧㆫ˫,,siasitsiunn,siasichiunn,ㄒㄧㄚㄒㄧㄐㄧㆫ,,ssts,ssch,ㄒㄒㄐ,,True,False
 sià-sì-tsìng,卸世眾,True,False,0,False,16,sià-sì-chèng,sia3si3tsing3,sia3si3cheng3,ㄒㄧㄚ˪ㄒㄧ˪ㄐㄧㄥ˪,,siasitsing,siasicheng,ㄒㄧㄚㄒㄧㄐㄧㄥ,,ssts,ssch,ㄒㄒㄐ,,True,False
@@ -51985,6 +51987,7 @@ thài-kàm,太監,True,False,0,False,1,thài-kàm,thai3kam3,thai3kam3,ㄊㄞ˪�
 thài-mâ-lí,太麻里,True,False,0,False,1,thài-mâ-lí,thai3ma5li2,thai3ma5li2,ㄊㄞ˪ㄇㄚˊㄌㄧˋ,,thaimali,thaimali,ㄊㄞㄇㄚㄌㄧ,,thml,thml,ㄊㄇㄌ,,True,False
 hu-tshe,夫妻,True,False,0,False,1,hu-chhe,hu1tshe1,hu1chhe1,ㄏㄨㄘㆤ,,hutshe,huchhe,ㄏㄨㄘㆤ,,htsh,hchh,ㄏㄘ,,True,False
 kuái,夬,False,False,0,True,1,koái,kuai2,koai2,ㄍㄨㄞˋ,,kuai,koai,ㄍㄨㄞ,,,,,,True,False
+sit-sè,失勢,True,False,0,False,1,sit-sè,sit4se3,sit4se3,ㄒㄧㆵㄙㆤ˪,,sitse,sitse,ㄒㄧㆵㄙㆤ,,ss,ss,ㄒㄙ,,True,False
 sit-luân,失戀,True,False,0,False,1,sit-loân,sit4luan5,sit4loan5,ㄒㄧㆵㄌㄨㄢˊ,,sitluan,sitloan,ㄒㄧㆵㄌㄨㄢ,,sl,sl,ㄒㄌ,,True,False
 sit-iok,失約,True,False,0,False,1,sit-iok,sit4iok4,sit4iok4,ㄒㄧㆵㄧㆦㆻ,,sitiok,sitiok,ㄒㄧㆵㄧㆦㆻ,,si,si,ㄒㄧ,,True,False
 sit-puê,失陪,True,False,0,False,1,sit-pôe,sit4pue5,sit4poe5,ㄒㄧㆵㄅㄨㆤˊ,,sitpue,sitpoe,ㄒㄧㆵㄅㄨㆤ,,sp,sp,ㄒㄅ,,True,False
