@@ -43,6 +43,8 @@ pub struct ComposingKeyBindings {
     /// shows the candidate window directly while typing and picks slots with
     /// `CandidateSlotKeySet::TpsShiftedLetters`.
     pub is_tps_direct_candidate_window_enabled: bool,
+    /// Standalone `ㆠㆣㆡㆢㆰㆱ` / `ㄫㆭㄥ` swap rules under TPS.
+    pub tps_swap_bopomofo_rules: super::tps_layout::TpsSwapBopomofoRules,
 }
 
 impl Default for ComposingKeyBindings {
@@ -87,6 +89,7 @@ impl ComposingKeyBindings {
             is_candidate_window_enabled: true,
             is_f_hyphen_enabled: false,
             is_tps_direct_candidate_window_enabled: false,
+            tps_swap_bopomofo_rules: super::tps_layout::TpsSwapBopomofoRules::NONE,
         }
     }
 
@@ -108,6 +111,7 @@ impl ComposingKeyBindings {
             is_f_hyphen_enabled: document.bool(&keys::IS_F_HYPHEN_ENABLED),
             is_tps_direct_candidate_window_enabled: document
                 .bool(&keys::IS_TPS_DIRECT_CANDIDATE_WINDOW_ENABLED),
+            tps_swap_bopomofo_rules: document.tps_swap_bopomofo_rules(),
             ..Self::resolve(&stored, document.choice(&keys::TONE_INPUT_SCHEME))
         }
     }
@@ -118,6 +122,15 @@ impl ComposingKeyBindings {
         self.input_mode == InputMode::Tps
             && self.is_candidate_window_enabled
             && self.is_tps_direct_candidate_window_enabled
+    }
+
+    /// Active standalone-key swap rules under TPS (`NONE` outside TPS).
+    pub fn active_tps_swap_bopomofo_rules(&self) -> super::tps_layout::TpsSwapBopomofoRules {
+        if self.input_mode == InputMode::Tps {
+            self.tps_swap_bopomofo_rules
+        } else {
+            super::tps_layout::TpsSwapBopomofoRules::NONE
+        }
     }
 
     /// The keys that pick a candidate — derived, never stored: under TPS,

@@ -230,6 +230,116 @@ test("both Shift caps show ⇧, flash on tap, and stay lit while held", async ({
   await expect(preedit(page)).toContainText("ㆴ");
 });
 
+test("swap bopomofo keys switch updates the mini keyboard live and remaps typing", async ({
+  page,
+}) => {
+  const editor = await open(page, { settings: typingTps });
+  const swapSwitch = page.locator('input[name="tpsSwapBopomofoKeysEnabled"]');
+  const swapDisclosure = page.locator("[data-tps-swap-toggle]");
+
+  // Default OFF: `t` cap shows `ㆴ`, `1` shift shows `ㆠ`, no `'` cap, disclosure hidden.
+  await expect(swapSwitch).toBeEnabled();
+  await expect(swapSwitch).not.toBeChecked();
+  await expect(swapDisclosure).toBeHidden();
+  await expect(page.locator("[data-tps-swap-rule]:not([hidden])")).toHaveCount(
+    0,
+  );
+  await expect(cap(page, "ㆴ")).toBeVisible();
+  await expect(page.locator("#tps-keyboard .tps-cap-hint")).toHaveCount(0);
+  await expect(cap(page, "ㄅ")).toHaveAttribute("data-shift-glyph", "ㆠ");
+  await expect(
+    page.locator("#tps-keyboard .tps-row").nth(2).locator(".tps-cap"),
+  ).toHaveCount(10);
+
+  // Enable standalone keys: disclosure button appears collapsed; 7 sub-toggles stay hidden until clicked.
+  await swapSwitch.check();
+  await expect(swapDisclosure).toBeVisible();
+  await expect(swapDisclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("[data-tps-swap-rule]:not([hidden])")).toHaveCount(
+    0,
+  );
+  await expect(cap(page, "ㆠ")).toBeVisible();
+  await expect(cap(page, "ㆡ")).toBeVisible();
+  await expect(cap(page, "ㆣ")).toBeVisible();
+  await expect(cap(page, "ㆢ")).toBeVisible();
+  await expect(cap(page, "ㆰ")).toBeVisible();
+  await expect(cap(page, "ㆱ")).toBeVisible();
+  await expect(cap(page, "ㄫ")).toHaveAttribute("data-shift-glyph", "ㆭ");
+  await expect(cap(page, "ㄫ").locator(".tps-cap-hint")).toHaveText("ㄥ");
+  await expect(cap(page, "ㄎ")).not.toHaveAttribute("data-shift-glyph");
+  await expect(cap(page, "ㄅ")).toHaveAttribute("data-shift-glyph", "ㆴ");
+  await expect(cap(page, "ㄉ")).toHaveAttribute("data-shift-glyph", "ㆵ");
+  await expect(cap(page, "ㄍ")).toHaveAttribute("data-shift-glyph", "ㆻ");
+  await expect(cap(page, "ㄏ")).toHaveAttribute("data-shift-glyph", "ㆷ");
+  await expect(cap(page, "ㄇ")).toHaveAttribute("data-shift-glyph", "ㆬ");
+  await expect(cap(page, "ㄋ")).toHaveAttribute("data-shift-glyph", "ㄣ");
+  await expect(
+    page.locator("#tps-keyboard .tps-row").nth(2).locator(".tps-cap"),
+  ).toHaveCount(11);
+
+  // Clicking the disclosure button unfolds the 7 nested sub-toggles.
+  await swapDisclosure.click();
+  await expect(swapDisclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("[data-tps-swap-rule]:not([hidden])")).toHaveCount(
+    7,
+  );
+
+  // Unchecking the `'` sub-toggle drops the 11th cap while keeping the other swaps active.
+  const omSubToggle = page.locator('input[name="tpsSwapBopomofoOmEnabled"]');
+  await omSubToggle.uncheck();
+  await expect(
+    page.locator("#tps-keyboard .tps-row").nth(2).locator(".tps-cap"),
+  ).toHaveCount(10);
+  await expect(cap(page, "ㆠ")).toBeVisible();
+  await omSubToggle.check();
+  await expect(
+    page.locator("#tps-keyboard .tps-row").nth(2).locator(".tps-cap"),
+  ).toHaveCount(11);
+
+  // Clicking the disclosure button again collapses the 7 nested sub-toggles.
+  await swapDisclosure.click();
+  await expect(swapDisclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("[data-tps-swap-rule]:not([hidden])")).toHaveCount(
+    0,
+  );
+
+  // Typing `t g b z` types `ㆢ ㆣ ㆡ ㆠ`, clicking the new `'` cap types `ㆱ`.
+  await editor.focus();
+  await editor.press("t");
+  await expect(preedit(page)).toContainText("ㆢ");
+  await editor.press("Escape");
+  await editor.press("g");
+  await expect(preedit(page)).toContainText("ㆣ");
+  await editor.press("Escape");
+  await editor.press("b");
+  await expect(preedit(page)).toContainText("ㆡ");
+  await editor.press("Escape");
+  await editor.press("z");
+  await expect(preedit(page)).toContainText("ㆠ");
+  await editor.press("Escape");
+  await cap(page, "ㆱ").click(bareLayer);
+  await expect(preedit(page)).toContainText("ㆱ");
+  await editor.press("Escape");
+
+  // Platform punctuation chord (`Alt+'` on macOS, `Control+'` elsewhere) types `、`.
+  const punctMod = process.platform === "darwin" ? "Alt" : "Control";
+  await editor.press(`${punctMod}+Quote`);
+  await expectText(editor, "、");
+
+  // Turn OFF: disclosure and nested rows hide and mini keyboard reverts live.
+  await swapSwitch.uncheck();
+  await expect(swapDisclosure).toBeHidden();
+  await expect(page.locator("[data-tps-swap-rule]:not([hidden])")).toHaveCount(
+    0,
+  );
+  await expect(cap(page, "ㆴ")).toBeVisible();
+  await expect(page.locator("#tps-keyboard .tps-cap-hint")).toHaveCount(0);
+  await expect(cap(page, "ㄅ")).toHaveAttribute("data-shift-glyph", "ㆠ");
+  await expect(
+    page.locator("#tps-keyboard .tps-row").nth(2).locator(".tps-cap"),
+  ).toHaveCount(10);
+});
+
 // A phone-wide cap stops at 1 / 12.5 of the window while the reader's font
 // size grows the text: every glyph keeps a pixel clear of its cap's edges.
 test("a phone's caps hold their glyphs at a large text size", async ({

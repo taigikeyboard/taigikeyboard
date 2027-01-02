@@ -346,6 +346,48 @@ summary:focus-visible {
   padding-left: 1rem;
 }
 
+.setting-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.25rem;
+  padding-block: 0.375rem;
+  padding-right: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.setting-disclosure:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+.setting-disclosure::after {
+  content: "";
+  width: 16px;
+  height: 12px;
+  flex-shrink: 0;
+  background: url("chevron.svg") center / 12px 12px no-repeat;
+  transform: rotate(-90deg);
+  transition: transform 0.2s;
+}
+
+.setting-disclosure[aria-expanded="true"]::after {
+  transform: none;
+}
+
+.setting-disclosure[hidden] {
+  display: none;
+}
+
 /* The greyed keys tell a row that only reads from one that changes something. */
 .setting-keys {
   color: var(--secondary);
@@ -1156,6 +1198,7 @@ summary:focus-visible {
      two of them sit side by side inside a phone's cap at any text size. */
   --tps-cap-inset: min(0.1875rem, var(--tps-cap) / 10);
   --tps-cap-room: calc(var(--tps-cap) - 2 * var(--tps-cap-inset) - 2px);
+  position: relative;
   display: grid;
   grid-template: auto 1fr / 1fr 1fr;
   flex: none;
@@ -1179,7 +1222,7 @@ summary:focus-visible {
   background: var(--hover);
 }
 
-.tps-cap span:not(:last-child) {
+.tps-cap span:not(:last-of-type) {
   color: var(--secondary);
 }
 
@@ -1187,11 +1230,38 @@ summary:focus-visible {
   text-align: right;
 }
 
-.tps-cap span:last-child {
+/* Narrow spacing tone marks (`ˇ` / `ˆ`) sit high and flush-right in the em box;
+   centre them inside a fullwidth `1em` cell so they align with `ㆩ`'s centre. */
+.tps-cap span.tps-cap-shift-mark {
+  justify-self: end;
+  width: 1em;
+  text-align: center;
+  transform: translateY(0.22em);
+}
+
+.tps-cap span:last-of-type {
+  grid-row: 2;
   grid-column: 1 / -1;
   align-self: center;
   font-size: min(1rem, var(--tps-cap-room));
   text-align: center;
+}
+
+.tps-cap:has(.tps-cap-hint) span:last-of-type {
+  padding-right: 0.7em;
+}
+
+.tps-cap-hint {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: center;
+  justify-self: end;
+  width: min(0.6875rem, var(--tps-cap-room) / 2);
+  color: var(--secondary);
+  font-size: min(0.5625rem, var(--tps-cap-room) / 2.6);
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
 }
 
 .tps-cap:active,
@@ -1201,7 +1271,9 @@ summary:focus-visible {
 }
 
 .tps-cap:active span,
-.tps-cap[data-lit] span {
+.tps-cap[data-lit] span,
+.tps-cap:active .tps-cap-hint,
+.tps-cap[data-lit] .tps-cap-hint {
   color: inherit;
 }
 

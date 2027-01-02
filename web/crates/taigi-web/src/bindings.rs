@@ -14,7 +14,6 @@ use wasm_bindgen::prelude::*;
 
 use crate::key::BrowserKey;
 use crate::layout::{Measured, TextRuler};
-use crate::reply::tps_rows_json;
 use crate::session::{WebSession, DICTIONARY_VERSION};
 
 /// Where the dictionary bytes are registered. No file exists there; the
@@ -186,10 +185,10 @@ impl Session {
         self.inner.click_candidate(position)
     }
 
-    /// The TPS key panel's rows, JSON. They never change, so once is enough.
+    /// The TPS key panel's rows, JSON. Redrawn when settings change.
     #[wasm_bindgen(js_name = tpsKeyboardRows)]
     pub fn tps_keyboard_rows(&self) -> String {
-        tps_rows_json()
+        self.inner.tps_keyboard_rows()
     }
 
     /// The Telex guide's card, JSON: `title` and `rows` of `key` and

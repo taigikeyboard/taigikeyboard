@@ -25,7 +25,8 @@ use crate::key::{
 use crate::layout::{page_lengths, PageListLayout, TextRuler};
 use crate::page_settings::PageSettings;
 use crate::reply::{
-    mode_line_json, telex_guide_json, wire_emit, wire_list, ModeText, Reply, WireLengths,
+    mode_line_json, telex_guide_json, tps_rows_json, wire_emit, wire_list, ModeText, Reply,
+    WireLengths,
 };
 use crate::shortcuts::shortcuts;
 
@@ -410,6 +411,12 @@ impl WebSession {
         self.state.latched_chord = None;
         self.shift_tap.clear();
         self.shifts_down = [false; 2];
+    }
+
+    /// The TPS key panel's rows under the current settings.
+    pub(crate) fn tps_keyboard_rows(&self) -> String {
+        let rules = self.runtime.settings.current().tps_swap_bopomofo_rules();
+        tps_rows_json(rules)
     }
 
     /// The Telex guide's card in the display language.
@@ -2145,5 +2152,211 @@ mod tests {
         let suppressed = parsed(session.key_down(&press("1", "Digit1")));
         assert_eq!(suppressed["handled"], true);
         assert!(!emit_types(&suppressed).contains(&"lookupTable"));
+    }
+
+    #[test]
+    fn tps_swap_bopomofo_keys_remaps_typing_shift_manual_convert_panel_and_punctuation() {
+        let mut session = session();
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","tpsSwapBopomofoKeysEnabled":true,"tpsAutoCorrectEnabled":false}}"#,
+            )
+            .unwrap();
+
+        // 1. Base keys `t g b z p ' /` type standalone `ㆢㆣㆡㆠㆰㆱ` and `ㄫ`.
+        for (raw, code, expected) in [
+            ("t", "KeyT", "ㆢ"),
+            ("g", "KeyG", "ㆣ"),
+            ("b", "KeyB", "ㆡ"),
+            ("z", "KeyZ", "ㆠ"),
+            ("p", "KeyP", "ㆰ"),
+            ("'", "Quote", "ㆱ"),
+            ("/", "Slash", "ㄫ"),
+        ] {
+            let reply = parsed(session.key_down(&press(raw, code)));
+            assert_eq!(reply["handled"], true, "{raw}");
+            let preedit = reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|emit| emit["type"] == "preedit")
+                .expect("preedit");
+            assert_eq!(preedit["text"], expected, "{raw}");
+            if raw == "'" {
+                // Flashing the 11th cap on row 2 (`'` → `ㆱ`).
+                let cap = reply["emits"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|emit| emit["type"] == "tpsKeyboardCapTyped")
+                    .expect("cap flash");
+                assert_eq!(cap["row"], 2);
+                assert_eq!(cap["cap"], 10);
+            }
+            session.key_down(&press("Escape", "Escape"));
+        }
+
+        // 2. Shift layer: `ㄅㆴ`, `ㄉㆵ`, `ㄍㆻ`, `ㄏㆷ`, `ㄇㆬ`, `ㄋㄣ`, `ㄫㆭ`.
+        for (raw, code, expected) in [
+            ("!", "Digit1", "ㆴ"),
+            ("@", "Digit2", "ㆵ"),
+            ("E", "KeyE", "ㆻ"),
+            ("C", "KeyC", "ㆷ"),
+            ("A", "KeyA", "ㆬ"),
+            ("S", "KeyS", "ㄣ"),
+            ("?", "Slash", "ㆭ"),
+        ] {
+            let reply = parsed(session.key_down(&BrowserKey {
+                shift: true,
+                ..press(raw, code)
+            }));
+            assert_eq!(reply["handled"], true, "{raw}");
+            let preedit = reply["emits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|emit| emit["type"] == "preedit")
+                .expect("preedit");
+            assert_eq!(preedit["text"], expected, "{raw}");
+            session.key_down(&press("Escape", "Escape"));
+        }
+
+        // 3. Manual conversion via Shift tap under swapped layout:
+        //    `ㄅ ↔ ㆴ`, `ㄍ ↔ ㆻ`, `ㄇ ↔ ㆬ`, `ㄋ ↔ ㄣ`, `ㄫ → ㆭ → ㄥ → ㄫ`;
+        //    `ㄎ`, `ㆠ`, `ㆣ`, `ㄐ`, `ㆢ`, `ㄗ`, `ㆡ`, `ㄢ`, `ㆰ`, `ㆲ`, `ㆱ` do not convert.
+        for (raw, code, expected_first, expected_second) in [
+            ("1", "Digit1", "ㆴ", "ㄅ"),
+            ("e", "KeyE", "ㆻ", "ㄍ"),
+            ("a", "KeyA", "ㆬ", "ㄇ"),
+            ("s", "KeyS", "ㄣ", "ㄋ"),
+        ] {
+            session.key_down(&press(raw, code));
+            let first = shift_tap(&mut session);
+            assert_eq!(first["emits"][0]["text"], expected_first, "{raw} first");
+            let second = shift_tap(&mut session);
+            assert_eq!(second["emits"][0]["text"], expected_second, "{raw} second");
+            session.key_down(&press("Escape", "Escape"));
+        }
+        session.key_down(&press("/", "Slash"));
+        for expected in ["ㆭ", "ㄥ", "ㄫ"] {
+            let step = shift_tap(&mut session);
+            assert_eq!(step["emits"][0]["text"], expected, "ng cycle");
+        }
+        session.key_down(&press("Escape", "Escape"));
+        for (raw, code) in [
+            ("d", "KeyD"),
+            ("t", "KeyT"),
+            ("b", "KeyB"),
+            ("r", "KeyR"),
+            ("z", "KeyZ"),
+            ("y", "KeyY"),
+            ("g", "KeyG"),
+            ("0", "Digit0"),
+            ("p", "KeyP"),
+            ("-", "Minus"),
+            ("'", "Quote"),
+        ] {
+            session.key_down(&press(raw, code));
+            let noop = shift_tap(&mut session);
+            assert!(
+                emit_types(&noop).is_empty(),
+                "expected no conversion for {raw}, got {noop:?}"
+            );
+            session.key_down(&press("Escape", "Escape"));
+        }
+
+        // 4. Mini keyboard rows reflect the swapped layout live, and revert when OFF.
+        let swapped_rows: Value = serde_json::from_str(&session.tps_keyboard_rows()).unwrap();
+        assert_eq!(swapped_rows[0]["caps"][0]["shiftGlyph"], "ㆴ");
+        assert_eq!(swapped_rows[1]["caps"][4]["glyph"], "ㆢ");
+        assert_eq!(swapped_rows[2]["caps"].as_array().unwrap().len(), 11);
+        assert_eq!(swapped_rows[2]["caps"][0]["shiftGlyph"], "ㆬ");
+        assert_eq!(swapped_rows[2]["caps"][1]["shiftGlyph"], "ㄣ");
+        assert_eq!(swapped_rows[2]["caps"][4]["glyph"], "ㆣ");
+        assert_eq!(swapped_rows[2]["caps"][10]["label"], "'");
+        assert_eq!(swapped_rows[2]["caps"][10]["glyph"], "ㆱ");
+        assert_eq!(swapped_rows[3]["caps"][0]["glyph"], "ㆠ");
+        assert_eq!(swapped_rows[3]["caps"][4]["glyph"], "ㆡ");
+
+        // 5. Ctrl + `'` on Linux/Windows inserts `、` both idle and composing.
+        let ctrl_quote_idle = parsed(session.key_down(&BrowserKey {
+            ctrl: true,
+            ..press("'", "Quote")
+        }));
+        assert_eq!(ctrl_quote_idle["handled"], true);
+        assert_eq!(ctrl_quote_idle["emits"][0]["type"], "commit");
+        assert_eq!(ctrl_quote_idle["emits"][0]["text"], "、");
+
+        // Custom shortcut bound to Ctrl + `'` takes precedence over `、`.
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","tpsSwapBopomofoKeysEnabled":true,"composingShortcut.commitLiteral":"c|0027"}}"#,
+            )
+            .unwrap();
+        session.key_down(&press("t", "KeyT"));
+        let custom_ctrl = parsed(session.key_down(&BrowserKey {
+            ctrl: true,
+            ..press("'", "Quote")
+        }));
+        assert_eq!(custom_ctrl["handled"], true);
+        let committed: Vec<&str> = custom_ctrl["emits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|emit| emit["type"] == "commit")
+            .map(|emit| emit["text"].as_str().unwrap())
+            .collect();
+        assert_eq!(committed, vec!["ㆢ"]);
+
+        // Turning the switch OFF restores default layout and 10-cap home row.
+        session
+            .set_settings(r#"{"values":{"inputMode":"tps","tpsSwapBopomofoKeysEnabled":false}}"#)
+            .unwrap();
+        let default_rows: Value = serde_json::from_str(&session.tps_keyboard_rows()).unwrap();
+        assert_eq!(default_rows[0]["caps"][0]["shiftGlyph"], "ㆠ");
+        assert_eq!(default_rows[1]["caps"][4]["glyph"], "ㆴ");
+        assert_eq!(default_rows[2]["caps"].as_array().unwrap().len(), 10);
+    }
+
+    #[test]
+    fn tps_swap_bopomofo_keys_option_quote_inserts_ideographic_comma_unless_custom_bound_on_mac() {
+        let mut session = session_for(DesktopPlatform::MacOS, Arc::default());
+        session
+            .set_settings(r#"{"values":{"inputMode":"tps","tpsSwapBopomofoKeysEnabled":true}}"#)
+            .unwrap();
+
+        // Bare `'` types `ㆱ`; Option + `'` (macOS reports `æ`) inserts `、`.
+        let bare = parsed(session.key_down(&press("'", "Quote")));
+        assert_eq!(bare["emits"][0]["text"], "ㆱ");
+        session.key_down(&press("Escape", "Escape"));
+
+        let opt_quote = parsed(session.key_down(&BrowserKey {
+            alt: true,
+            ..press("æ", "Quote")
+        }));
+        assert_eq!(opt_quote["handled"], true);
+        assert_eq!(opt_quote["emits"][0]["type"], "commit");
+        assert_eq!(opt_quote["emits"][0]["text"], "、");
+
+        // Custom composing shortcut bound to Option + `'` wins over `、`.
+        session
+            .set_settings(
+                r#"{"values":{"inputMode":"tps","tpsSwapBopomofoKeysEnabled":true,"composingShortcut.commitLiteral":"o|0027"}}"#,
+            )
+            .unwrap();
+        session.key_down(&press("t", "KeyT"));
+        let custom_opt = parsed(session.key_down(&BrowserKey {
+            alt: true,
+            ..press("æ", "Quote")
+        }));
+        assert_eq!(custom_opt["handled"], true);
+        let committed: Vec<&str> = custom_opt["emits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|emit| emit["type"] == "commit")
+            .map(|emit| emit["text"].as_str().unwrap())
+            .collect();
+        assert_eq!(committed, vec!["ㆢ"]);
     }
 }

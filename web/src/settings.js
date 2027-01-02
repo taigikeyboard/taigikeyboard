@@ -91,6 +91,8 @@ export class Settings {
   #store;
   /** @type {SettingsDocument} */
   #document;
+  /** @type {boolean} */
+  #tpsSwapRulesOpen = false;
 
   /**
    * `onChange(json)`: the form changed the document. `store`: `read()` the
@@ -118,9 +120,17 @@ export class Settings {
       }
     });
     form.addEventListener("click", ({ target }) => {
-      if (target instanceof HTMLElement && target.matches(".setting-reset")) {
+      if (!(target instanceof HTMLElement)) {
+        return;
+      }
+      if (target.matches(".setting-reset")) {
         this.#resetSection(target);
         onChange(this.json);
+        return;
+      }
+      if (target.closest("[data-tps-swap-toggle]")) {
+        this.#tpsSwapRulesOpen = !this.#tpsSwapRulesOpen;
+        this.#show();
       }
     });
   }
@@ -227,6 +237,7 @@ export class Settings {
       tpsDirectCandidateWindowEnabled,
       tpsKeyboardShown,
       tpsManualConversionEnabled,
+      tpsSwapBopomofoKeysEnabled,
     } = elements;
     const dependentControls =
       /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement>} */ (
@@ -292,6 +303,28 @@ export class Settings {
     );
     tpsDirectCandidateWindowEnabled.disabled =
       !isTyping || !candidateWindow.checked;
+    // Standalone TPS bopomofo keys (`allows_tps_swap_bopomofo_keys`): greys
+    // outside TPS while keeping its stored value. Its 7 nested per-rule
+    // switches stay collapsed behind a disclosure button until clicked.
+    const tpsSwap = /** @type {HTMLInputElement} */ (
+      tpsSwapBopomofoKeysEnabled
+    );
+    tpsSwap.disabled = !isTyping;
+    const isTpsSwapOn = isTyping && tpsSwap.checked;
+    if (!isTpsSwapOn) {
+      this.#tpsSwapRulesOpen = false;
+    }
+    const swapToggle = this.#form.querySelector("[data-tps-swap-toggle]");
+    if (swapToggle instanceof HTMLButtonElement) {
+      swapToggle.hidden = !isTpsSwapOn;
+      swapToggle.setAttribute("aria-expanded", String(this.#tpsSwapRulesOpen));
+    }
+    const showTpsSwapRules = isTpsSwapOn && this.#tpsSwapRulesOpen;
+    for (const item of this.#form.querySelectorAll("[data-tps-swap-rule]")) {
+      if (item instanceof HTMLElement) {
+        item.hidden = !showTpsSwapRules;
+      }
+    }
     // No Hanji to lead with (`allows_swap_toggle`) or mark (`shows_hanji`).
     const isRomanOnly = candidateDisplayMode.value === "romanOnly";
     isTranslateSwapped.disabled = isRomanOnly;

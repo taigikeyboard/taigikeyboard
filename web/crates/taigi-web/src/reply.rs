@@ -7,7 +7,9 @@ use taigi_desktop_core::candidates::{
     CandidateMetrics, CellLayer, ExpandableAxis, ExpandableDisplayMode, ExpandableListModel,
     ExpandableModeChange, ModeTransition, Rect, Track,
 };
-use taigi_desktop_core::keys::{telex_guide_rows, tps_keyboard_rows, LanguageMode};
+use taigi_desktop_core::keys::{
+    telex_guide_rows, tps_keyboard_rows_with_rules, LanguageMode, TpsSwapBopomofoRules,
+};
 use taigi_desktop_core::session::{Emit, ListSelection, LookupTableContent};
 use taigi_desktop_core::settings::InputMode;
 use taigi_desktop_core::strings::{StringKey, StringResolver};
@@ -371,8 +373,8 @@ pub(crate) struct WireTpsCap {
 }
 
 /// The panel's rows, as JSON. The page shows it under TPS only.
-pub(crate) fn tps_rows_json() -> String {
-    let rows: Vec<WireTpsRow> = tps_keyboard_rows(InputMode::Tps)
+pub(crate) fn tps_rows_json(rules: TpsSwapBopomofoRules) -> String {
+    let rows: Vec<WireTpsRow> = tps_keyboard_rows_with_rules(InputMode::Tps, rules)
         .iter()
         .map(|row| WireTpsRow {
             indent: row.indent,
@@ -605,8 +607,9 @@ mod tests {
 
     #[test]
     fn the_key_panel_rows_are_the_cores() {
-        let rows: serde_json::Value = serde_json::from_str(&tps_rows_json()).unwrap();
-        let shared = tps_keyboard_rows(InputMode::Tps);
+        let rows: serde_json::Value =
+            serde_json::from_str(&tps_rows_json(TpsSwapBopomofoRules::NONE)).unwrap();
+        let shared = tps_keyboard_rows_with_rules(InputMode::Tps, TpsSwapBopomofoRules::NONE);
         assert_eq!(rows.as_array().unwrap().len(), shared.len());
         let first = &shared[0].caps[0];
         assert_eq!(
@@ -615,5 +618,16 @@ mod tests {
         );
         assert_eq!(rows[0]["caps"][0]["glyph"], first.glyph);
         assert_eq!(rows[1]["indent"], 0.5);
+
+        let swapped: serde_json::Value =
+            serde_json::from_str(&tps_rows_json(TpsSwapBopomofoRules::ALL)).unwrap();
+        assert_eq!(swapped[0]["caps"][0]["shiftGlyph"], "ㆴ");
+        assert_eq!(swapped[1]["caps"][4]["glyph"], "ㆢ");
+        assert_eq!(swapped[3]["caps"][0]["glyph"], "ㆠ");
+        assert_eq!(swapped[3]["caps"][9]["glyph"], "ㄫ");
+        assert_eq!(swapped[3]["caps"][9]["shiftGlyph"], "ㆭ");
+        assert_eq!(swapped[2]["caps"].as_array().unwrap().len(), 11);
+        assert_eq!(swapped[2]["caps"][10]["label"], "'");
+        assert_eq!(swapped[2]["caps"][10]["glyph"], "ㆱ");
     }
 }

@@ -213,6 +213,19 @@ body.options {
   padding-left: 60px;
 }
 
+.options .setting-disclosure {
+  min-height: 44px;
+  padding-block: 10px;
+  padding-inline-end: 20px;
+  font-size: 0.8125rem;
+}
+
+.options .setting-disclosure::after {
+  width: 26px;
+  height: 14px;
+  background-size: 14px 14px;
+}
+
 /* A group's heading inside a card stands apart from its rows: Chrome's
    cr-title-text weight and colour, and the row line above it once a shown
    row precedes it. */
@@ -306,6 +319,7 @@ body.options {
 
 /* One ring: style.css's `--ring` shadow gives way to Chrome's outline. */
 .options .setting :focus-visible,
+.options .setting-disclosure:focus-visible,
 .options .setting-reset:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

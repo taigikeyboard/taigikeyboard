@@ -122,7 +122,9 @@ mod tests {
     /// it, never a key. Nor the mini keyboard's placement or the Telex guide,
     /// which no key reads. Nor the keyboard layout: the Windows key translation reads it
     /// before a key reaches the shared path, and macOS sets it on IMK, not in
-    /// a snapshot.
+    /// a snapshot. Nor `tpsSwapBopomofoKeysEnabled` and its per-rule toggles:
+    /// only Web exposes them, and Web hands the core its whole settings
+    /// document, not this snapshot.
     #[test]
     fn the_key_path_settings_are_the_ones_the_key_path_reads() {
         let mut expected: Vec<String> = keys::GENERAL_KEYS
@@ -134,6 +136,14 @@ mod tests {
                     && **name != keys::MINI_KEYBOARD_SCALE.name
                     && **name != keys::TELEX_GUIDE_SHOWN.name
                     && **name != keys::KEYBOARD_LAYOUT.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_KEYS_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_B_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_G_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_DZ_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_J_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_AM_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_OM_ENABLED.name
+                    && **name != keys::IS_TPS_SWAP_BOPOMOFO_NG_ENABLED.name
             })
             .chain(&keys::DICTIONARY_SOURCE_KEYS)
             .chain(&[

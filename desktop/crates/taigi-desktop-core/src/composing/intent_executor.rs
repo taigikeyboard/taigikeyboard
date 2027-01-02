@@ -10,8 +10,8 @@ use super::{
 };
 use crate::engine;
 use crate::keys::{
-    tps_keyboard_cap_of, CandidateNavigation, ComposingKeyBindings, ComposingKeyIntent,
-    ComposingState, KeyEventSnapshot, ToneInputScheme, TpsKeyCapIndex,
+    tps_keyboard_cap_of, tps_keyboard_cap_of_with_rules, CandidateNavigation, ComposingKeyBindings,
+    ComposingKeyIntent, ComposingState, KeyEventSnapshot, ToneInputScheme, TpsKeyCapIndex,
 };
 use crate::platform::DesktopPlatform;
 use crate::policies;
@@ -109,7 +109,11 @@ pub fn perform_intent(
                 // (roadmap § D7), and a key typed over it takes it down. The
                 // engine's answer already carries the converted preedit.
                 TpsKeyOutcome::Taken => {
-                    if let Some(cap) = tps_keyboard_cap_of(key, InputMode::Tps) {
+                    if let Some(cap) = tps_keyboard_cap_of_with_rules(
+                        key,
+                        InputMode::Tps,
+                        settings.tps_swap_bopomofo_rules(),
+                    ) {
                         surface.tps_keyboard_cap_typed(cap);
                     }
                     if settings.is_tps_direct_candidate_window_enabled() {
@@ -143,6 +147,7 @@ pub fn perform_intent(
         ComposingKeyIntent::TpsManualConvert => {
             if manager.tps_manual_convert(
                 settings.is_tps_manual_conversion_inn_variant_enabled(),
+                settings.tps_swap_bopomofo_rules().to_mask(),
                 surface,
             ) {
                 if settings.is_tps_direct_candidate_window_enabled() {

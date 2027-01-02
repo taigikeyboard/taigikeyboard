@@ -8,7 +8,7 @@
 //! `taigikeyboard-popup/src/keyboard.rs` (Linux) — only lay these out.
 
 use super::chord::{NUMBER_ROW_KEY_CODES, SEMICOLON_KEY_CODE};
-use super::tps_layout::glyph_for_key;
+use super::tps_layout::{glyph_for_key_with_rules, TpsSwapBopomofoRules};
 use super::{KeyEventSnapshot, KeyModifiers};
 use crate::settings::InputMode;
 use std::sync::LazyLock;
@@ -63,25 +63,54 @@ const ROWS: [(f32, &str, &str); 4] = [
     (1.25, "zxcvbnm,./", "ZXCVBNM<>?"),
 ];
 
+/// Like [`ROWS`], adding the `'` key to the home row for `ㆱ` under the
+/// swapped-bopomofo-keys TPS layout (`tpsSwapBopomofoKeysEnabled`).
+const SWAPPED_ROWS: [(f32, &str, &str); 4] = [
+    (0.0, "1234567890-=", "!@#$%^&*()_+"),
+    (0.5, "qwertyuiop", "QWERTYUIOP"),
+    (0.75, "asdfghjkl;'", "ASDFGHJKL:\""),
+    (1.25, "zxcvbnm,./", "ZXCVBNM<>?"),
+];
+
 /// The panel's four rows under `mode`, top to bottom.
 pub fn tps_keyboard_rows(mode: InputMode) -> &'static [TpsKeyboardRow] {
     // Built once: a key typed, a click and every step of a drag read them.
-    static TPS: LazyLock<Vec<TpsKeyboardRow>> = LazyLock::new(|| rows_of(InputMode::Tps));
-    static ROMANIZATION: LazyLock<Vec<TpsKeyboardRow>> = LazyLock::new(|| rows_of(InputMode::Tl));
+    static TPS: LazyLock<Vec<TpsKeyboardRow>> =
+        LazyLock::new(|| rows_of(InputMode::Tps, TpsSwapBopomofoRules::NONE));
+    static ROMANIZATION: LazyLock<Vec<TpsKeyboardRow>> =
+        LazyLock::new(|| rows_of(InputMode::Tl, TpsSwapBopomofoRules::NONE));
     match mode {
         InputMode::Tps => &TPS,
         InputMode::Tl | InputMode::Poj => &ROMANIZATION,
     }
 }
 
-fn rows_of(mode: InputMode) -> Vec<TpsKeyboardRow> {
-    ROWS.iter()
+/// Like [`tps_keyboard_rows`], applying `rules` for standalone bopomofo keys
+/// under TPS (including the `'` cap for `ㆱ` when `rules.swap_om` is `true`).
+pub fn tps_keyboard_rows_with_rules(
+    mode: InputMode,
+    rules: TpsSwapBopomofoRules,
+) -> Vec<TpsKeyboardRow> {
+    if mode != InputMode::Tps || !rules.is_active() {
+        return tps_keyboard_rows(mode).to_vec();
+    }
+    rows_of(InputMode::Tps, rules)
+}
+
+fn rows_of(mode: InputMode, rules: TpsSwapBopomofoRules) -> Vec<TpsKeyboardRow> {
+    let source = if mode == InputMode::Tps && rules.is_active() && rules.swap_om {
+        &SWAPPED_ROWS
+    } else {
+        &ROWS
+    };
+    source
+        .iter()
         .map(|(indent, base, shifted)| TpsKeyboardRow {
             indent: *indent,
             caps: single_characters(base)
                 .zip(single_characters(shifted))
                 .filter_map(|(base, shifted)| match mode {
-                    InputMode::Tps => tps_cap(base, shifted),
+                    InputMode::Tps => tps_cap(base, shifted, rules),
                     InputMode::Tl | InputMode::Poj => Some(TpsKeyCap {
                         label: None,
                         glyph: base,
@@ -96,12 +125,15 @@ fn rows_of(mode: InputMode) -> Vec<TpsKeyboardRow> {
 
 /// The cap of the key typing `base` bare and `shifted` with Shift, as TPS
 /// reads it.
-fn tps_cap(base: &str, shifted: &str) -> Option<TpsKeyCap> {
+fn tps_cap(base: &str, shifted: &str, rules: TpsSwapBopomofoRules) -> Option<TpsKeyCap> {
     let key = base.chars().next()?;
     Some(TpsKeyCap {
         label: Some(key.to_ascii_uppercase()),
-        glyph: glyph_for_key(key)?,
-        shift_glyph: shifted.chars().next().and_then(glyph_for_key),
+        glyph: glyph_for_key_with_rules(key, rules)?,
+        shift_glyph: shifted
+            .chars()
+            .next()
+            .and_then(|c| glyph_for_key_with_rules(c, rules)),
         is_top_half_shift: true,
     })
 }
@@ -127,7 +159,17 @@ pub struct TpsKeyCapIndex {
 /// (`tps_layout::no_key_and_no_glyph_is_assigned_twice`), as are the keys'
 /// own characters, so one cap answers.
 pub fn tps_keyboard_cap_of(glyph: &str, mode: InputMode) -> Option<TpsKeyCapIndex> {
-    tps_keyboard_rows(mode)
+    tps_keyboard_cap_of_with_rules(glyph, mode, TpsSwapBopomofoRules::NONE)
+}
+
+/// Like [`tps_keyboard_cap_of`], applying `rules` for standalone bopomofo keys
+/// under TPS.
+pub fn tps_keyboard_cap_of_with_rules(
+    glyph: &str,
+    mode: InputMode,
+    rules: TpsSwapBopomofoRules,
+) -> Option<TpsKeyCapIndex> {
+    tps_keyboard_rows_with_rules(mode, rules)
         .iter()
         .enumerate()
         .find_map(|(row_index, row)| {
@@ -176,7 +218,7 @@ fn slot_key_code(base: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::keys::tps_layout::assigned_keys;
+    use crate::keys::tps_layout::{assigned_keys, glyph_for_key};
 
     fn cap(label: char) -> TpsKeyCap {
         tps_keyboard_rows(InputMode::Tps)
@@ -364,5 +406,71 @@ mod tests {
         for text in ["ㄅ", " ", "", "ab"] {
             assert_eq!(mini_keyboard_key(text), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn swapped_tps_panel_updates_caps_for_all_and_partial_rules() {
+        let cap_in = |rows: &[TpsKeyboardRow], label: char| {
+            rows.iter()
+                .flat_map(|row| &row.caps)
+                .copied()
+                .find(|cap| cap.label == Some(label))
+                .expect("swapped cap")
+        };
+
+        let rows = tps_keyboard_rows_with_rules(InputMode::Tps, TpsSwapBopomofoRules::ALL);
+        let lengths: Vec<usize> = rows.iter().map(|row| row.caps.len()).collect();
+        assert_eq!(lengths, [12, 10, 11, 10]);
+
+        let swapped_cap = |label: char| cap_in(&rows, label);
+        assert_eq!(swapped_cap('T').glyph, "ㆢ");
+        assert_eq!(swapped_cap('G').glyph, "ㆣ");
+        assert_eq!(swapped_cap('B').glyph, "ㆡ");
+        assert_eq!(swapped_cap('Z').glyph, "ㆠ");
+        assert_eq!(swapped_cap('P').glyph, "ㆰ");
+        assert_eq!(swapped_cap('P').shift_glyph, None);
+        assert_eq!(swapped_cap('\'').glyph, "ㆱ");
+        assert_eq!(swapped_cap('\'').shift_glyph, None);
+        assert_eq!(swapped_cap('1').shift_glyph, Some("ㆴ"));
+        assert_eq!(swapped_cap('2').shift_glyph, Some("ㆵ"));
+        assert_eq!(swapped_cap('E').shift_glyph, Some("ㆻ"));
+        assert_eq!(swapped_cap('C').shift_glyph, Some("ㆷ"));
+        assert_eq!(swapped_cap('A').shift_glyph, Some("ㆬ"));
+        assert_eq!(swapped_cap('S').shift_glyph, Some("ㄣ"));
+        assert_eq!(swapped_cap('D').glyph, "ㄎ");
+        assert_eq!(swapped_cap('D').shift_glyph, None);
+        assert_eq!(swapped_cap('/').glyph, "ㄫ");
+        assert_eq!(swapped_cap('/').shift_glyph, Some("ㆭ"));
+        assert_eq!(swapped_cap('R').shift_glyph, None);
+        assert_eq!(swapped_cap('Y').shift_glyph, None);
+        assert_eq!(swapped_cap('0').shift_glyph, None);
+        assert_eq!(swapped_cap('-').glyph, "ㆲ");
+        assert_eq!(swapped_cap('-').shift_glyph, None);
+
+        // `tps_keyboard_cap_of_with_rules` points to the swapped cap positions.
+        assert_eq!(
+            tps_keyboard_cap_of_with_rules("ㆢ", InputMode::Tps, TpsSwapBopomofoRules::ALL),
+            Some(TpsKeyCapIndex { row: 1, cap: 4 })
+        );
+        assert_eq!(
+            tps_keyboard_cap_of_with_rules("ㆠ", InputMode::Tps, TpsSwapBopomofoRules::ALL),
+            Some(TpsKeyCapIndex { row: 3, cap: 0 })
+        );
+        assert_eq!(
+            tps_keyboard_cap_of_with_rules("ㆱ", InputMode::Tps, TpsSwapBopomofoRules::ALL),
+            Some(TpsKeyCapIndex { row: 2, cap: 10 })
+        );
+        assert_eq!(
+            tps_keyboard_cap_of_with_rules("ㄫ", InputMode::Tps, TpsSwapBopomofoRules::ALL),
+            Some(TpsKeyCapIndex { row: 3, cap: 9 })
+        );
+
+        // Without `swap_om`, row 2 keeps 10 caps (no `'` cap).
+        let no_om = TpsSwapBopomofoRules {
+            swap_om: false,
+            ..TpsSwapBopomofoRules::ALL
+        };
+        let no_om_rows = tps_keyboard_rows_with_rules(InputMode::Tps, no_om);
+        assert_eq!(no_om_rows[2].caps.len(), 10);
     }
 }

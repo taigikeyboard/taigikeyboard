@@ -119,12 +119,14 @@ pub fn tps_key(
 /// without re-running keystroke auto-correct.
 pub fn tps_manual_convert(
     include_inn_variant: bool,
+    swap_rules_mask: u32,
     settings: &EngineSettings,
     stamp: RequestStamp,
 ) -> Option<ComposingTransition> {
     dispatch(
         composing_request::Method::TpsManualConvert(TpsManualConvert {
             include_inn_variant,
+            swap_rules_mask,
         }),
         "composingTpsManualConvert",
         stamp,
