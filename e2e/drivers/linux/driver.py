@@ -37,7 +37,23 @@ HOST_SCRIPT = Path(__file__).with_name("host.py")
 TRACE_RELATIVE_PATH = Path("taigikeyboard") / "e2e-trace.jsonl"
 INPUT_METHOD_NAME = "taigikeyboard"
 # X keysym names for the scenario's platform-neutral key names.
-KEYSYMS = {"enter": "Return", "space": "space", "backspace": "BackSpace", "escape": "Escape", "capslock": "Caps_Lock"}
+KEYSYMS = {
+    "enter": "Return",
+    "space": "space",
+    "backspace": "BackSpace",
+    "escape": "Escape",
+    "capslock": "Caps_Lock",
+    "caret_left": "ctrl+Left",
+    "caret_right": "ctrl+Right",
+    "caret_start": "Home",
+    "caret_end": "End",
+}
+# Bare modifier presses emitted around chords (`Control_L`, `Shift_L`, etc.)
+# are excluded so `pressed_key_count` counts the logical key presses sent.
+MODIFIER_KEYSYMS = {
+    0xFFE1, 0xFFE2, 0xFFE3, 0xFFE4, 0xFFE7, 0xFFE8,
+    0xFFE9, 0xFFEA, 0xFFEB, 0xFFEC, 0xFFED, 0xFFEE,
+}
 # IBus / Fcitx5 release bit (`linux/fcitx5/src/engine.cpp` statesFor); a
 # release is traced as a `key` event too, and only presses are counted.
 RELEASE_MASK = 1 << 30
@@ -112,6 +128,7 @@ def prefix_environment(prefix: Path) -> dict[str, str]:
         "XDG_DATA_DIRS": f"{prefix / 'share'}:/usr/local/share:/usr/share",
         "IBUS_COMPONENT_PATH": str(prefix / "share" / "ibus" / "component"),
         "TAIGIKEYBOARD_DATA_DIR": str(prefix / "share" / "taigikeyboard"),
+        "TAIGIKEYBOARD_POPUP": str(prefix / "bin" / "taigikeyboard-popup"),
     }
 
 
@@ -144,7 +161,13 @@ class TraceReader:
         return self.events
 
     def pressed_key_count(self) -> int:
-        return sum(1 for e in self.refresh() if e.get("event") == "key" and not e.get("state", 0) & RELEASE_MASK)
+        return sum(
+            1
+            for e in self.refresh()
+            if e.get("event") == "key"
+            and not e.get("state", 0) & RELEASE_MASK
+            and e.get("keyval") not in MODIFIER_KEYSYMS
+        )
 
 
 def wait_until(predicate, timeout_s: float, what: str) -> None:

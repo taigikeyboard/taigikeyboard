@@ -313,3 +313,58 @@ test("another input method's keys stay its own", async ({ page }) => {
   await expect(notice).toBeHidden();
   await expect(page.locator("#mode-name")).toBeVisible();
 });
+
+test("caret scopes candidates and supports in-composition reselection", async ({
+  page,
+}) => {
+  // trace: desktop `caret_chord_modifiers` (Alt on macOS, Control on Linux/Windows).
+  const caretMod = process.platform === "darwin" ? "Alt" : "Control";
+  const wordCell = (/** @type {string} */ text) =>
+    candidates(page).filter({
+      has: page.locator(".text", { hasText: new RegExp(`^${text}$`) }),
+    });
+
+  const editor = await open(page);
+  await editor.pressSequentially("guabeh");
+  await expect(preedit(page)).toContainText("guabeh");
+  await expect(wordCell("我欲")).toBeVisible();
+
+  // `gua|beh`: scope strictly to `gua`.
+  for (let i = 0; i < 3; i += 1) {
+    await editor.press(`${caretMod}+ArrowLeft`);
+  }
+  await expect(wordCell("我")).toBeVisible();
+  await expect(wordCell("外")).toBeVisible();
+  await expect(wordCell("我欲")).toHaveCount(0);
+  await expect(wordCell("欲")).toHaveCount(0);
+
+  // `|guabeh`: empty prefix hides candidate panel instead of falling back to tail.
+  await editor.press("Home");
+  await expect(candidates(page)).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
+
+  // Back to `gua|beh`, pick `我` -> `我beh|`.
+  for (let i = 0; i < 3; i += 1) {
+    await editor.press(`${caretMod}+ArrowRight`);
+  }
+  await expect(wordCell("我")).toBeVisible();
+  await wordCell("我").click();
+  await editor.press("Enter");
+  await expect(preedit(page)).toContainText("我beh");
+  await expect(wordCell("欲")).toBeVisible();
+
+  // `我|beh`: LastNailedSegment lists `gua` for reselection.
+  await editor.press("Home");
+  await expect(wordCell("外")).toBeVisible();
+  await expect(wordCell("欲")).toHaveCount(0);
+
+  // Reselect `外` -> `外beh|`, then pick `欲` -> finalized `外欲`.
+  await wordCell("外").click();
+  await editor.press("Enter");
+  await expect(preedit(page)).toContainText("外beh");
+  await expect(wordCell("欲")).toBeVisible();
+  await wordCell("欲").click();
+  await editor.press("Enter");
+  await expectText(editor, "外欲");
+  await expect(panel(page)).toBeHidden();
+});
