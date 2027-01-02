@@ -71,9 +71,10 @@ build: bindgen-version
 	cargo build --release --locked --target $(TARGET) -p taigi-web
 	@$(MAKE) --no-print-directory target/.pkg-stamp
 
+# Not -O3: it inlines, and a larger function costs more to compile at startup.
 target/.pkg-stamp: $(WASM) ../mise.toml
 	wasm-bindgen --target web --out-dir $(PKG) $(WASM)
-	wasm-opt -O3 --strip-debug --strip-producers $(PKG)/taigi_web_bg.wasm -o $(PKG)/taigi_web_bg.wasm
+	wasm-opt -O1 --strip-debug --strip-producers $(PKG)/taigi_web_bg.wasm -o $(PKG)/taigi_web_bg.wasm
 	touch $@
 
 # The browser extension's pure-JS fallback (~18 s), for sites whose CSP omits

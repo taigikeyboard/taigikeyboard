@@ -7,7 +7,6 @@
 
 use crate::tables::{TL_FINALS, TL_INITIALS};
 use once_cell::sync::Lazy;
-use regex::Regex;
 use std::collections::{HashMap, HashSet};
 
 // Lookup tables — ported 1:1 from `taigi-converter/src/zhuyin.js`. Order is
@@ -133,9 +132,6 @@ const PUNCTUATION_PAIRS: &[(&str, &str)] = &[
     ("\u{ff0e}", "\u{00b7}"),
 ];
 
-static ZHUYIN_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new("[\u{3100}-\u{312f}\u{31a0}-\u{31bf}]").unwrap());
-
 // Reverse-direction tables (TPS → TL). Built once at first use; `from_zhuyin`
 // previously rebuilt these on every call (~150 String allocations per syllable).
 static REV_INITIALS: Lazy<Vec<(&'static str, &'static str)>> = Lazy::new(|| {
@@ -175,11 +171,11 @@ static REV_TONES: Lazy<Vec<(&'static str, &'static str)>> = Lazy::new(|| {
 });
 
 pub(crate) fn is_zhuyin(text: &str) -> bool {
-    ZHUYIN_RE.is_match(text)
+    text.chars().any(is_tps_char)
 }
 
 /// True when `ch` lies in the Bopomofo (U+3100–U+312F) or Bopomofo
-/// Extended (U+31A0–U+31BF) block — the same range `ZHUYIN_RE` scans.
+/// Extended (U+31A0–U+31BF) block — the same range `is_zhuyin` looks for.
 /// Single-`char` companion to `is_zhuyin` for callers that walk a
 /// stream char-by-char (the composing TPS syllabifier) and must not
 /// allocate a `&str` per code point.

@@ -32,7 +32,9 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 [profile.release]
-opt-level = 3
+# Small, not 3: V8 (Chrome, Edge) compiles each function the first time it runs,
+# a large part of the time to the first key. A key runs a fifth slower for it.
+opt-level = "s"
 lto = true
 codegen-units = 1
 # No `strip`: wasm-bindgen and wasm-opt read the `target_features` section, and
