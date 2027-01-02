@@ -148,10 +148,12 @@ pub fn delete_backward(
 /// Steps the caret one character inside the pending tail — under a TPS
 /// Hanji conversion, one converted word, and left from the start of the tail
 /// it re-opens the last nailed segment — or jumps it to the tail's start /
-/// end, which never re-opens (`composing.proto` `MoveCaret`). A plain move
-/// leaves the buffer untouched, so the engine answers with an
-/// `UpdatePreedit` carrying the new caret and nothing else — no fetch is
-/// requested. Same config as `append`: the answer re-renders the
+/// end, which never re-opens (`composing.proto` `MoveCaret`). Outside a TPS
+/// Hanji conversion, a move emits `UpdatePreedit` followed by
+/// `RefreshCandidates`, and stepping left from the start un-nails with the
+/// caret placed after the reopened text (`UnnailedCaret::AfterIt`). Under a
+/// TPS Hanji conversion, a move emits `UpdatePreedit` and NO
+/// `RefreshCandidates`. Same config as `append`: the answer re-renders the
 /// composition the way the last keystroke did, so a step never changes the
 /// text on screen.
 pub fn move_caret(
@@ -269,10 +271,11 @@ pub fn fetch_at_pos(
         None,
     )?;
     let candidates = response.continuous.as_ref().map(|continuous| {
+        let listing_token = (continuous.listing_token != 0).then_some(continuous.listing_token);
         continuous
             .candidates
             .iter()
-            .map(ContinuousCandidate::decode)
+            .map(|msg| ContinuousCandidate::decode(msg, listing_token))
             .collect()
     });
     Some(ContinuousFetchResult {
@@ -302,6 +305,8 @@ pub struct CommitContinuousArgs<'a> {
     pub hanji: Option<&'a str>,
     pub consumed_bytes: u32,
     pub syllable_count: u32,
+    /// Optional non-zero `ListingBasis` token echoed from `fetch_at_pos`.
+    pub listing_token: Option<u64>,
 }
 
 /// Commits one candidate returned by `fetch_at_pos`. Consuming the whole
@@ -334,6 +339,7 @@ impl CommitContinuousArgs<'_> {
             hanji: self.hanji.filter(|h| !h.is_empty()).map(str::to_owned),
             script: self.script as i32,
             roman: self.roman.to_owned(),
+            listing_token: self.listing_token,
         }
     }
 }

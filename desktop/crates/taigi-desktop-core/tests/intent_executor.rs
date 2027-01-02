@@ -1288,21 +1288,29 @@ fn tps_moving_the_caret_shuts_the_window() {
     assert_eq!(rig.calls(), ["list closed"]);
 }
 
-/// The caret jumps (Ctrl+↑ / Ctrl+↓) leave a TL window and its list as they
-/// are — no refetch, nothing told to the surface — as a step does; under TPS
+/// The caret jumps (Ctrl+↑ / Ctrl+↓) refresh a TL list to the caret-scoped
+/// prefix (empty/closed at index 0, restored at the end); under on-demand TPS
 /// they take the window down, as a step does (D7).
 #[test]
-fn the_caret_jumps_keep_a_tl_window_and_shut_a_tps_one() {
+fn the_caret_jumps_refresh_a_tl_window_and_shut_a_tps_one() {
     let mut rig = new_rig(false);
     rig.type_word("tsiah");
     let shown = rig.list.len();
     assert!(shown > 0);
-    for direction in [CaretDirection::Start, CaretDirection::End] {
-        assert!(rig.run(ComposingKeyIntent::MoveCaret(direction), &no_key()));
-        assert_eq!(rig.manager.raw_input(), "tsiah", "{direction:?}");
-        assert_eq!(rig.list.len(), shown, "{direction:?}");
-        assert!(rig.calls().is_empty(), "{direction:?}: {:?}", rig.calls());
-    }
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::Start),
+        &no_key()
+    ));
+    assert_eq!(rig.manager.raw_input(), "tsiah");
+    assert!(rig.list.is_empty(), "|tsiah lists no candidates");
+    assert_eq!(rig.manager.display_caret_utf16(), 0);
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::End),
+        &no_key()
+    ));
+    assert_eq!(rig.manager.raw_input(), "tsiah");
+    assert_eq!(rig.list.len(), shown);
+    assert_eq!(rig.manager.display_caret_utf16(), 5);
     drop(rig);
 
     let mut rig = new_tps_rig();
@@ -1315,6 +1323,48 @@ fn the_caret_jumps_keep_a_tl_window_and_shut_a_tps_one() {
     assert!(rig.list.is_empty());
     assert_eq!(rig.calls(), ["list closed"]);
     assert_eq!(rig.manager.raw_input(), "ㄏㄛˋ");
+}
+
+#[test]
+fn tl_caret_scoped_prefix_pick_and_left_unnail_preserve_suffix() {
+    let mut rig = new_rig(false);
+    rig.type_word("taigi");
+    // Move to `tai|gi`.
+    for _ in 0..2 {
+        assert!(rig.run(
+            ComposingKeyIntent::MoveCaret(CaretDirection::Left),
+            &no_key()
+        ));
+    }
+    assert_eq!(rig.manager.display_caret_utf16(), 3);
+    assert!(!rig.list.is_empty());
+    let tai_index = (0..rig.list.len())
+        .find(|&idx| {
+            rig.list.resolve(idx, false).is_some_and(|(cand, _)| {
+                cand.hanji.as_deref() == Some("台") && cand.consumed_span_end == 3
+            })
+        })
+        .expect("台 over caret-scoped `tai`");
+    rig.surface.selected = Some(tai_index);
+    assert!(rig.run(ComposingKeyIntent::CommitHighlightedCandidate, &no_key()));
+    // Completing the caret-scoped prefix moves caret to the end of `gi`.
+    assert!(rig.manager.is_composing());
+    assert_eq!(rig.manager.raw_input(), "gi");
+    assert_eq!(
+        rig.manager.display_caret_utf16() as usize,
+        rig.manager.display_text().encode_utf16().count()
+    );
+    // Stepping left to 0 and left again un-nails `台` keeping `gi` after the caret (`tai|gi`).
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::Start),
+        &no_key()
+    ));
+    assert!(rig.run(
+        ComposingKeyIntent::MoveCaret(CaretDirection::Left),
+        &no_key()
+    ));
+    assert_eq!(rig.manager.raw_input(), "taigi");
+    assert_eq!(rig.manager.display_caret_utf16(), 3);
 }
 
 #[test]
@@ -2780,7 +2830,7 @@ fn tps_direct_candidate_window_lists_sentence_candidates_and_obeys_master_toggle
     );
     let whole_sentence = first.display_text.clone();
 
-    // Moving the caret keeps the whole-sentence list open untouched (as under TL / POJ).
+    // Moving the caret refreshes the caret-scoped sentence list in direct mode.
     rig.surface.calls.clear();
     assert!(rig.run(
         ComposingKeyIntent::MoveCaret(CaretDirection::Left),
@@ -2788,7 +2838,7 @@ fn tps_direct_candidate_window_lists_sentence_candidates_and_obeys_master_toggle
     ));
     assert!(
         !rig.list.is_empty(),
-        "caret move keeps the candidate list open in direct mode"
+        "caret move refreshes the candidate list in direct mode"
     );
 
     // Deleting backward refreshes instead of closing.

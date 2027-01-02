@@ -440,20 +440,27 @@ fn move_caret_then_append_inserts_where_the_caret_is() {
         .move_caret(CaretDirection::Left, &mut rig.recorder);
     assert_eq!(
         rig.recorder.effects,
-        [Effect::UpdatePreedit {
-            text: "ká".into(),
-            caret_utf16: 2
-        }],
-        "a caret move re-marks the same text with the caret moved and asks for nothing else"
+        [
+            Effect::UpdatePreedit {
+                text: "ká".into(),
+                caret_utf16: 2
+            },
+            Effect::RefreshCandidates,
+        ],
+        "outside TPS conversion, a caret move updates the caret and requests a caret-scoped refetch"
     );
+    rig.recorder.effects.clear();
     rig.manager
         .move_caret(CaretDirection::Left, &mut rig.recorder);
     assert_eq!(
-        rig.recorder.effects.last(),
-        Some(&Effect::UpdatePreedit {
-            text: "ká".into(),
-            caret_utf16: 1
-        })
+        rig.recorder.effects,
+        [
+            Effect::UpdatePreedit {
+                text: "ká".into(),
+                caret_utf16: 1
+            },
+            Effect::RefreshCandidates,
+        ]
     );
     rig.recorder.effects.clear();
 
@@ -501,19 +508,22 @@ fn move_caret_and_typing_after_a_nail_keep_the_hanji_first_rendering() {
             .move_caret(CaretDirection::Left, &mut rig.recorder);
         assert_eq!(
             rig.recorder.effects,
-            [Effect::UpdatePreedit {
-                text: "台gi".into(),
-                caret_utf16: expected_caret,
-            }]
+            [
+                Effect::UpdatePreedit {
+                    text: "台gi".into(),
+                    caret_utf16: expected_caret,
+                },
+                Effect::RefreshCandidates,
+            ]
         );
         rig.recorder.effects.clear();
     }
 
     rig.manager
-        .move_caret(CaretDirection::Left, &mut rig.recorder);
+        .move_caret(CaretDirection::Start, &mut rig.recorder);
     assert!(
         rig.recorder.effects.is_empty(),
-        "the caret never enters the nailed segment"
+        "Start at the tail start never un-nails the nailed segment"
     );
 
     rig.manager.append("h", &mut rig.recorder);
@@ -526,6 +536,33 @@ fn move_caret_and_typing_after_a_nail_keep_the_hanji_first_rendering() {
             caret_utf16: 2,
         })
     );
+}
+
+#[test]
+fn move_caret_left_at_tail_start_unnails_after_reopened_text() {
+    let _lock = engine_lock();
+    let mut rig = rig();
+    rig.settings
+        .edit(|doc| doc.set_bool(&keys::IS_HANJI_FIRST, true));
+    rig.type_text("taigi");
+    let tai = rig
+        .candidates()
+        .into_iter()
+        .find(|c| c.hanji.as_deref() == Some("台") && c.consumed_span_end == 3)
+        .expect("台 over `tai`");
+    rig.manager
+        .commit_candidate(&tai, CandidateScript::Primary, &mut rig.recorder);
+    rig.manager
+        .move_caret(CaretDirection::Start, &mut rig.recorder);
+    rig.recorder.effects.clear();
+
+    assert!(rig
+        .manager
+        .move_caret(CaretDirection::Left, &mut rig.recorder));
+    assert_eq!(rig.manager.raw_input(), "taigi");
+    assert_eq!(rig.manager.display_text(), "taigi");
+    assert_eq!(rig.manager.display_caret_utf16(), 3);
+    assert!(rig.recorder.effects.contains(&Effect::RefreshCandidates));
 }
 
 /// Ctrl+↑ / Ctrl+↓ jump the drawn caret to the start / end of the

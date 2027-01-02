@@ -292,15 +292,15 @@ pub fn perform_intent(
             true
         }
         ComposingKeyIntent::MoveCaret(direction) => {
-            // No refetch: the text did not change, so the candidates, the
-            // highlight and the page still describe it. Under on-demand TPS
-            // the window goes: it is opened for the word before the caret, and
-            // the caret left it. Under TPS direct candidate window mode,
-            // Hanji conversion is off so the list is the whole tail's
-            // sentence list (as under TL / POJ) and stays up untouched.
-            manager.move_caret(*direction, surface);
+            // Outside on-demand TPS, moving the caret changes the caret-scoped
+            // candidate list, so refresh when the engine emits
+            // `RefreshCandidates`. Under on-demand TPS the window closes: it
+            // was opened for the word before the caret, and the caret left it.
+            let asks_refetch = manager.move_caret(*direction, surface);
             if is_tps(settings) && !settings.is_tps_direct_candidate_window_enabled() {
                 close_open_list(list, surface);
+            } else if asks_refetch {
+                refresh(settings, manager, list, surface);
             }
             true
         }

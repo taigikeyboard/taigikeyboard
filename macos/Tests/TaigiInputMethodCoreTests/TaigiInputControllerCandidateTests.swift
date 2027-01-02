@@ -669,10 +669,10 @@ final class TaigiInputControllerCandidateTests: XCTestCase {
         XCTAssertTrue(session.presenter.calls.contains(.navigate(.pageUp)))
     }
 
-    /// ⌥← steps the caret inside the marked text and leaves the bar exactly
-    /// as it was: no refetch, no navigation, same highlight. The next typed
-    /// character lands at the caret and the bar refreshes for the new text.
-    func testOptionLeft_movesTheCaretWithoutTouchingTheBar_andTheNextKeyLandsThere() throws {
+    /// ⌥← steps the caret inside the marked text and refreshes the caret-scoped
+    /// candidate bar for `"taig"`. The next typed character lands at the caret
+    /// and the bar refreshes again for the new prefix.
+    func testOptionLeft_movesTheCaretAndRefreshesTheBar_andTheNextKeyLandsThere() throws {
         let session = try composedSession()
         let callsBefore = session.presenter.calls.count
         session.client.clearWrites()
@@ -683,13 +683,14 @@ final class TaigiInputControllerCandidateTests: XCTestCase {
         )
 
         XCTAssertTrue(handled)
-        XCTAssertEqual(session.presenter.calls.count, callsBefore, "the bar is not touched by a caret move")
+        let callsAfterMove = session.presenter.calls.count
+        XCTAssertGreaterThan(callsAfterMove, callsBefore, "caret move refreshes the bar for the prefix before the caret")
         XCTAssertEqual(session.client.writes, [.setMarkedText("taigi", selectionLocation: 4)])
 
         _ = try session.controller.handle(TestFixtures.keyDownEvent(characters: "h"), client: session.client)
 
         XCTAssertEqual(session.client.writes.last, .setMarkedText("taighi", selectionLocation: 5))
-        XCTAssertGreaterThan(session.presenter.calls.count, callsBefore, "typing refetches the bar")
+        XCTAssertGreaterThan(session.presenter.calls.count, callsAfterMove, "typing refetches the bar")
     }
 
     func testOptionLeft_reachesTheHostWhenNothingIsComposing() throws {

@@ -117,10 +117,12 @@ pub struct ContinuousCandidate {
     /// Hanji with Romanization a candidate arrives as a Hanji row then a
     /// romanization row; PAIRED under every other display.
     pub cell_script: CellScript,
+    /// Optional non-zero `ListingBasis` token from `ContinuousResponse.listing_token`.
+    pub listing_token: Option<u64>,
 }
 
 impl ContinuousCandidate {
-    pub(super) fn decode(message: &CandidateMessage) -> Self {
+    pub(super) fn decode(message: &CandidateMessage, listing_token: Option<u64>) -> Self {
         Self {
             consumed_span_end: message.consumed_span_end,
             syllable_count: message.syllable_count,
@@ -130,6 +132,7 @@ impl ContinuousCandidate {
             canonical_tl: message.canonical_tl.clone(),
             tps_text: message.tps_text.clone(),
             cell_script: message.cell_script(),
+            listing_token,
         }
     }
 
@@ -180,6 +183,7 @@ pub(crate) mod test_support {
             canonical_tl: roman.to_owned(),
             tps_text: String::new(),
             cell_script: CellScript::Paired,
+            listing_token: None,
         }
     }
 
@@ -319,12 +323,15 @@ mod tests {
             hanji: None,
             ..Default::default()
         };
-        let candidate = ContinuousCandidate::decode(&message);
+        let candidate = ContinuousCandidate::decode(&message, None);
         assert!(candidate.hanji.is_none());
-        let with_hanji = ContinuousCandidate::decode(&CandidateMessage {
-            hanji: Some(String::new()),
-            ..message
-        });
+        let with_hanji = ContinuousCandidate::decode(
+            &CandidateMessage {
+                hanji: Some(String::new()),
+                ..message
+            },
+            None,
+        );
         assert!(
             with_hanji.hanji.is_some(),
             "an empty hanji is present, not absent"
