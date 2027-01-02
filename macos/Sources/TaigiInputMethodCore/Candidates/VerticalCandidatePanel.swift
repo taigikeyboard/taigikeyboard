@@ -74,9 +74,10 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     /// rather than positional because the set is sparse: the Tahoe rule that
     /// hides the hairlines touching the selection asks by row.
     private var separatorViewsByRow: [Int: CandidateSeparatorView] = [:]
-    /// The previous list's rows during a rebuild, still in the window. Row r
-    /// of the new list takes row r's views where they are; what no row took is
-    /// detached when the rebuild ends (`detachRetiredRows`).
+    /// The previous list's rows, still in the window: all of them during a
+    /// rebuild, the opening ones while the window is hidden. Row r of the new
+    /// list takes row r's views where they are; what no row took is detached
+    /// when the rebuild ends (`detachRetiredRows`).
     private var retiredItemViews: [Int: CandidateItemView] = [:]
     private var retiredSeparatorViews: [Int: CandidateSeparatorView] = [:]
     /// Detached views the next new row is made from, at most one opening's
@@ -193,8 +194,10 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         revealedRows = 0
         selectedIndex = 0
         anchorRow = 0
+        // The opening rows stay in the window: the next list, a sentence's
+        // first key, fills them where they are.
         retireRows()
-        detachRetiredRows()
+        detachRetiredRows(from: openingRows)
         // Back to the top with no rows to build: the window can be shown again
         // before it is ordered out, and AppKit would prepare the next list's
         // rows where this one was scrolled to.
@@ -204,6 +207,8 @@ final class VerticalCandidatePanel: CandidateBasePanel {
 
     override func stopReusingCells() {
         reusesCells = false
+        // A hidden window's opening rows; with a list up there are none.
+        detachRetiredRows()
         dropSpareRows()
     }
 
@@ -528,27 +533,33 @@ final class VerticalCandidatePanel: CandidateBasePanel {
     /// Takes the rows out of the list, leaving their views in the window for
     /// the next one to fill.
     private func retireRows() {
-        retiredItemViews = itemViewsByRow
+        retiredItemViews.merge(itemViewsByRow) { _, current in current }
         itemViewsByRow = [:]
-        retiredSeparatorViews = separatorViewsByRow
+        retiredSeparatorViews.merge(separatorViewsByRow) { _, current in current }
         separatorViewsByRow = [:]
         guard !reusesCells || builtMetrics != metrics else { return }
         detachRetiredRows()
         dropSpareRows()
     }
 
-    /// Takes the views no row filled out of the window, keeping as spares
-    /// what the next list can use.
-    private func detachRetiredRows() {
-        retiredItemViews.values.forEach { $0.removeFromSuperview() }
-        retiredSeparatorViews.values.forEach { $0.removeFromSuperview() }
+    /// The most rows a list opens with.
+    private var openingRows: Int {
+        visibleRows + 1 + Self.materialiseBuffer
+    }
+
+    /// Takes the views no row filled, from `firstRow` down, out of the window,
+    /// keeping as spares what the next list can use.
+    private func detachRetiredRows(from firstRow: Int = 0) {
+        let items = retiredItemViews.filter { $0.key >= firstRow }
+        let separators = retiredSeparatorViews.filter { $0.key >= firstRow }
+        items.values.forEach { $0.removeFromSuperview() }
+        separators.values.forEach { $0.removeFromSuperview() }
         if reusesCells {
-            let limit = visibleRows + 1 + Self.materialiseBuffer
-            spareItemViews = Array((spareItemViews + retiredItemViews.values).prefix(limit))
-            spareSeparatorViews = Array((spareSeparatorViews + retiredSeparatorViews.values).prefix(limit))
+            spareItemViews = Array((spareItemViews + items.values).prefix(openingRows))
+            spareSeparatorViews = Array((spareSeparatorViews + separators.values).prefix(openingRows))
         }
-        retiredItemViews = [:]
-        retiredSeparatorViews = [:]
+        retiredItemViews = retiredItemViews.filter { $0.key < firstRow }
+        retiredSeparatorViews = retiredSeparatorViews.filter { $0.key < firstRow }
     }
 
     // MARK: - Scrolling

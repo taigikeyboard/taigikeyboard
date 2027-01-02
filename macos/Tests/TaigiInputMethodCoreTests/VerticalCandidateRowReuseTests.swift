@@ -89,8 +89,10 @@ final class VerticalCandidateRowReuseTests: XCTestCase {
                 show(list, in: used)
                 used.navigate(.pageDown)
                 used.clear()
-                XCTAssertTrue(TestFixtures.candidateCells(in: used).isEmpty, "\(label): a hidden window holds no rows")
-                XCTAssertTrue(TestFixtures.descendants(of: used, as: CandidateSeparatorView.self).isEmpty, label)
+                XCTAssertTrue(used.isEmpty, label)
+                XCTAssertNil(used.candidateIndex(forSlot: 0), label)
+                let opening = list.slotKeySet.pageSize + 3
+                XCTAssertLessThanOrEqual(TestFixtures.candidateCells(in: used).count, opening, "\(label): kept rows")
                 show(list, in: used)
                 try assertDrawnAsNew(used, list, style, metrics, "\(label), \(list.name) again")
             }

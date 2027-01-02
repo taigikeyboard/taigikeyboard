@@ -62,7 +62,7 @@ enum CandidateSizeChoice: String, CaseIterable, Sendable {
 /// `references/MacishType/macos/MacishType/MacishCandidateWindow/
 /// MacishCandidateItemView.swift:31-45`; MIT, © 2026 Luke Chang). This port
 /// resolves an immutable value instead, threaded through the panels at
-/// construction: cells capture metrics in Auto Layout constraints, so a change
+/// construction: cells capture metrics when they are made, so a change
 /// rebuilds the panels (`CandidatePanel.panel(for:)`) rather than mutating
 /// metrics under views that would not follow.
 ///
@@ -110,12 +110,12 @@ struct CandidateMetrics: Equatable, Sendable {
     /// lines of one candidate read as one thing only while they sit close.
     let stackedLineGap: CGFloat
     /// Where this cell puts its second script. Carried in the metrics because
-    /// the metrics are what a cell bakes into its constraints — the cell reads
+    /// the metrics are what a cell keeps from when it is made — the cell reads
     /// one value rather than two that could disagree.
     let cellArrangement: CandidateCellArrangement
     /// Whether the key column holds the `⇧` labels of TPS direct candidate
     /// window mode (`CandidateSlotKeySet.hasShiftedLabels`). Here because a
-    /// cell bakes the column's width into its constraints, so turning the mode
+    /// cell keeps the column's width from when it is made, so turning the mode
     /// on or off has to rebuild the panels.
     let drawsShiftedSlotKeys: Bool
 
@@ -143,16 +143,20 @@ struct CandidateMetrics: Equatable, Sendable {
     /// both go through this, so a measurement is always taken in the font the
     /// text is actually drawn in.
     func candidateFont(for cell: CandidateCellContent) -> NSFont {
-        selection(hanji: appearance.leadingLineIsHanji(cell)).font(ofSize: candidateFontSize)
+        candidateFontSelection(for: cell).font(ofSize: candidateFontSize)
     }
 
     /// The face `cell`'s second line is set in — the other script's.
     func annotationFont(for cell: CandidateCellContent) -> NSFont {
-        selection(hanji: !appearance.leadingLineIsHanji(cell)).font(ofSize: annotationFontSize)
+        annotationFontSelection(for: cell).font(ofSize: annotationFontSize)
     }
 
-    private func selection(hanji: Bool) -> CandidateFontSelection {
-        hanji ? fontSelection : romanFontSelection
+    private func candidateFontSelection(for cell: CandidateCellContent) -> CandidateFontSelection {
+        appearance.leadingLineIsHanji(cell) ? fontSelection : romanFontSelection
+    }
+
+    private func annotationFontSelection(for cell: CandidateCellContent) -> CandidateFontSelection {
+        appearance.leadingLineIsHanji(cell) ? romanFontSelection : fontSelection
     }
 
     /// The face the digit hint is set in — the system font, never the user's
@@ -512,8 +516,7 @@ extension CandidateMetrics {
         if let cached = Self.primaryColumnFloors[key] {
             return cached
         }
-        let glyph = "永" as NSString
-        let width = ceil(glyph.size(withAttributes: [.font: fontSelection.font(ofSize: candidateFontSize)]).width)
+        let width = Self.textWidth("永", in: fontSelection, ofSize: candidateFontSize)
         let floor = max(candidateFontSize, width)
         Self.primaryColumnFloors[key] = floor
         return floor
@@ -527,16 +530,50 @@ extension CandidateMetrics {
 
     private static var primaryColumnFloors: [PrimaryColumnFloorKey: CGFloat] = [:]
 
-    /// Drops every cached floor because the registration list moved
-    /// (`FontRegistryObserver`). Re-measuring is one glyph per face and size.
-    static func forgetPrimaryColumnFloors() {
+    /// `text` set in the typeface, in whole points. Kept, because consecutive keys
+    /// list many of the same candidates and measuring is most of sizing a list.
+    private static func textWidth(
+        _ text: String, in fontSelection: CandidateFontSelection, ofSize fontSize: CGFloat,
+    ) -> CGFloat {
+        let key = TextWidthKey(
+            text: text, encodedLength: text.utf8.count, fontSelection: fontSelection, fontSize: fontSize,
+        )
+        if let kept = textWidths[key] {
+            return kept
+        }
+        let width = ceil((text as NSString).size(withAttributes: [.font: fontSelection.font(ofSize: fontSize)]).width)
+        if textWidths.count >= maximumTextWidths {
+            textWidths.removeAll(keepingCapacity: true)
+        }
+        textWidths[key] = width
+        return width
+    }
+
+    private struct TextWidthKey: Hashable {
+        let text: String
+        /// Tells a composed tone mark from a combining one: the two strings
+        /// compare equal, and a font can set them at different widths.
+        let encodedLength: Int
+        /// The selection, not its font: a kept font can stop Core Text from
+        /// unregistering a typeface the user removes.
+        let fontSelection: CandidateFontSelection
+        let fontSize: CGFloat
+    }
+
+    private static let maximumTextWidths = 4096
+    private static var textWidths: [TextWidthKey: CGFloat] = [:]
+
+    /// Drops every kept measurement because the registration list moved
+    /// (`FontRegistryObserver`): the same font can now set a text in other
+    /// glyphs.
+    static func forgetMeasurements() {
         primaryColumnFloors.removeAll()
+        textWidths.removeAll()
     }
 
     /// The width a cell wants for `cell`. Font-based rather than going through
-    /// a template view: with fixed chrome widths, the sum IS the fitting size,
-    /// and a shared template view would drag its Auto Layout state into every
-    /// measurement.
+    /// a template view: with fixed chrome widths, the sum is what the cell
+    /// fills (`CandidateItemView.layoutLabels`).
     func measureWidth(_ cell: CandidateCellContent) -> CGFloat {
         let primaryWidth = measurePrimaryWidth(cell)
         switch cellArrangement {
@@ -576,7 +613,7 @@ extension CandidateMetrics {
     /// column starts at the same x. Measured in the face and size that line
     /// is drawn in, never the annotation's.
     func measurePrimaryWidth(_ cell: CandidateCellContent) -> CGFloat {
-        ceil((cell.text as NSString).size(withAttributes: [.font: candidateFont(for: cell)]).width)
+        Self.textWidth(cell.text, in: candidateFontSelection(for: cell), ofSize: candidateFontSize)
     }
 
     /// The widest the candidate column can be in a cell `cellWidth` points
@@ -603,6 +640,6 @@ extension CandidateMetrics {
     /// no candidate beside it to be separated from.
     func annotationTextWidth(_ cell: CandidateCellContent) -> CGFloat {
         guard let annotation = cell.annotation else { return 0 }
-        return ceil((annotation as NSString).size(withAttributes: [.font: annotationFont(for: cell)]).width)
+        return Self.textWidth(annotation, in: annotationFontSelection(for: cell), ofSize: annotationFontSize)
     }
 }
