@@ -239,6 +239,14 @@ After the table lookup, `to_zhuyin` applies these display corrections:
 
 Key-level auto-correct (`phonetics::tps_adjust::adjust` / `adjust_with_auto_correct` / `adjust_with_rules`) is specified in [`../phonetics/tps-auto-correct-rules.md`](../phonetics/tps-auto-correct-rules.md): 16 mutually-disjoint class-based rules (Rule 1 palatalization, Rules 2-1..2-4 entering-tone codas, Rules 3-1..3-4 nasal codas, Rules 4-1..4-5 syllabic nasals, Rule 5 `ㄧ+ㆮ→ㄧ+ㆯ`, Rule 6 combining tone-8 dot over a stop coda). Setting `AppConfig.tps_auto_correct_disabled` skips all 16 rules while preserving tone-9 digit normalization; `AppConfig.tps_auto_correct_rules` gates each of the 16 rules independently.
 
+### Consecutive Tone Overwrite (`composing::transition::tps_key`)
+
+In `TpsKey`, typing a new tone mark immediately after an existing tone mark or Space separator (`" "`, representing tones 1 and 4) overwrites the previous tone in place — covering tones 1, 4, 8 (`˙` / `U+0307`), and all regular tone marks (`ˋ ˪ ˊ ˇ ˫ ˆ` and digit `9` → `ˆ`), while re-running auto-correct against the syllable body underneath (e.g., `ㄍㄚ␣ + ˋ → ㄍㄚˋ`, `ㄍㄚㆵ␣ + ˙ → ㄍㄚㆵ̇`, `ㄇ␣ + ˫ → ㆬ˫`). Repeating the same tone (including `˙` after `U+0307` or `␣` after `␣`) is a no-op with no effects, matching `telex::apply_telex_key`.
+
+Space after an already-marked syllable (`ㄍㄚˋ + ␣`, `ㄍㄚㆵ̇ + ␣`) stays refused across all platforms so desktop/web keep opening the candidate window (or committing when the window is off) and mobile keeps committing on Space.
+
+**Exception**: when the prefix before the caret consists solely of tone marks (buffer starts with tone marks, e.g., `ˋ + ˊ → ˋˊ`), consecutive tone marks are appended without overwriting, and Space remains refused. Once a non-tone glyph follows (`ˋㄍㄚˋ + ˊ → ˋㄍㄚˊ`), consecutive-tone overwrite applies normally.
+
 `from_zhuyin` inserts a syllable separator (`-`) between adjacent syllables, using tone marks and entering-tone codas as boundaries.
 
 ---

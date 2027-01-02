@@ -479,7 +479,7 @@ fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
         assert_eq!(raw_of(&e), unmapped);
     }
 
-    // Tone marks: ˪ <-> ˇ, ˊ <-> ˆ.
+    // Tone marks: ˪ <-> ˇ, ˊ <-> ˆ (consecutive tone overwrites ˪ -> ˊ).
     let mut tone = Engine::new();
     type_keys(&mut tone, "ㄚ˪");
     manual_convert(&mut tone, &cfg);
@@ -487,10 +487,11 @@ fn tps_manual_convert_cycles_glyphs_and_keeps_literal_stop_codas() {
     manual_convert(&mut tone, &cfg);
     assert_eq!(raw_of(&tone), "ㄚ˪");
     type_keys(&mut tone, "ˊ");
+    assert_eq!(raw_of(&tone), "ㄚˊ");
     manual_convert(&mut tone, &cfg);
-    assert_eq!(raw_of(&tone), "ㄚ˪ˆ");
+    assert_eq!(raw_of(&tone), "ㄚˆ");
     manual_convert(&mut tone, &cfg);
-    assert_eq!(raw_of(&tone), "ㄚ˪ˊ");
+    assert_eq!(raw_of(&tone), "ㄚˊ");
 }
 
 #[test]
