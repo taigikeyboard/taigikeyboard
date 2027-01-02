@@ -112,11 +112,29 @@ pub(crate) fn insert(mut cells: Vec<Cell>, symbols: Vec<Cell>) -> Vec<Cell> {
 mod tests {
     use super::*;
     #[test]
+    fn taigi_keywords_and_whole_sequences() {
+        for (word, symbol) in [
+            ("王梨", "🍍"),
+            ("鳥鼠", "🐭"),
+            ("掣一趒", "😱"),
+            ("老師", "🧑‍🏫"),
+            ("日頭", "☀️"),
+        ] {
+            assert!(INDEX[&("word", word)].contains(&symbol));
+        }
+        assert!(!INDEX[&("word", "月")].contains(&"🈷️"));
+        assert!(suggestions("tingbin", InputMode::Poj, 7, &[]).is_empty());
+    }
+
+    #[test]
     fn match_and_preserve_ids() {
         for (raw, mode) in [
             ("huannhi", InputMode::Tl),
             ("hoaⁿ-hí", InputMode::Poj),
             ("tingbin", InputMode::Tl),
+            ("tengbin", InputMode::Poj),
+            ("khatahtshia", InputMode::Tl),
+            ("khatahchhia", InputMode::Poj),
             ("siannmih", InputMode::Tl),
             ("hó", InputMode::Tl),
             ("ㄏㄛˋ", InputMode::Tps),
