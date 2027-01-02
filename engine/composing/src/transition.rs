@@ -188,7 +188,14 @@ pub(crate) fn apply(
         Intent::TpsCycle { rings } => tps_cycle(state, &rings, config, frequency),
         Intent::TpsManualConvert {
             include_inn_variant,
-        } => tps_manual_convert(state, include_inn_variant, config, frequency),
+            swap_rules_mask,
+        } => tps_manual_convert(
+            state,
+            include_inn_variant,
+            swap_rules_mask,
+            config,
+            frequency,
+        ),
         Intent::MoveCaret { direction } => move_caret(state, direction, config, frequency),
         Intent::CommitAsShown => return commit_as_shown(state, config, host_cursor),
         Intent::CommitAsTyped => commit_as_typed(state, config),
@@ -630,6 +637,7 @@ fn tps_key(
 fn tps_manual_convert(
     state: &mut EngineState,
     include_inn_variant: bool,
+    swap_rules_mask: u32,
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> ComposingResponse {
@@ -638,11 +646,12 @@ fn tps_manual_convert(
         Phase::Continuous {
             raw, caret, nailed, ..
         } => {
+            let rules = phonetics::TpsManualConvertSwapRules::from_mask(swap_rules_mask);
             let replaced = raw[..*caret]
                 .chars()
                 .next_back()
                 .and_then(|ch| {
-                    phonetics::tps_manual_convert_with_inn_variant(ch, include_inn_variant)
+                    phonetics::tps_manual_convert_with_rules(ch, include_inn_variant, rules)
                 })
                 .and_then(|next| replace_before_caret(raw, *caret, next.encode_utf8(&mut [0; 4])));
             match replaced {
