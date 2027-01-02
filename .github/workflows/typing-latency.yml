@@ -141,7 +141,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Hosted runners differ in speed; the limits are the middle of three.
+        # Hosted runners differ in speed; the limits are a middle of several.
         try: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
