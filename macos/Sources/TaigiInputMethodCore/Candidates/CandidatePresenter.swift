@@ -112,6 +112,13 @@ protocol CandidatePresenter {
     /// depends on are only allowed inside key events).
     func updateCells(_ content: CandidateWindowContent, ownedBy owner: ComposingSessionToken)
 
+    /// Updates only the slot-key labels drawn beside visible cells in place
+    /// (Sok-phah D11 Option 1 passive ↔ focused transitions). No-op unless
+    /// `owner` owns a visible, non-empty window or the set already matches.
+    /// Callers must only switch between key sets with the same `pageSize`
+    /// because this refreshes decorations in place without relayout/re-paging.
+    func setSlotKeySet(_ slotKeySet: CandidateSlotKeySet, ownedBy owner: ComposingSessionToken)
+
     /// Moves the selection the way the current layout reads `direction`, if
     /// `owner` still owns the window. Clamps at both ends — never wraps
     /// (McBopomofo `HorizontalCandidateController.swift:509`; the D4 rule).

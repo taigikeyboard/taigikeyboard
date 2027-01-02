@@ -76,6 +76,10 @@ enum ComposingEffect: Equatable {
     /// The engine took a key: the mini keyboard flashes the cap at `row`,
     /// `cap` (both counted from 0, as `KeyRules.tpsKeyboardRows` lists them).
     case tpsKeyboardKeyTyped(row: Int, cap: Int)
+
+    /// Transitions the Sok-phah candidate window between passive quick-pick
+    /// labels (`;`, `'`, `/`) and focused digit labels (`1`–`9`) in place.
+    case setCandidateFocus(isFocused: Bool)
 }
 
 /// What a represent did to the list on screen — repainted in place, never
@@ -101,4 +105,8 @@ struct CandidateListUpdate: Equatable {
     /// A represent's list fetched again: the cell the selection follows to
     /// (`CandidatesChanged.selected_index`). Nil everywhere else.
     var selectedIndex: Int?
+
+    /// True while Sok-phah is active and the candidate list is unfocused (D11
+    /// Option 1): slots 1–3 draw `;`, `'`, `/` instead of `1`–`9`.
+    var isPassiveSokphah: Bool = false
 }

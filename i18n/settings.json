@@ -52,8 +52,8 @@
       "values": { "hanji": "方音符號", "tailo": "Hong-im-hû-hō", "poj": "Hong-im-hû-hō", "en": "Phonetic Symbols", "ja": "方音符号" }
     },
     "sokPhahMode": {
-      "comment": "Orthogonal toggle label and mode-line suffix for Sok-phah (速拍) Taiwanese shorthand alongside Tâi-lô / Pe̍h-ōe-jī (docs/architecture/shorthand-input-roadmap.md D7c, D9, D12). Phase 1: web dogfood.",
-      "scope": { "platforms": ["windows", "linux", "web"], "surfaces": ["host"] },
+      "comment": "Input Method picker option and mode-line suffix for Sok-phah (速拍) Taiwanese shorthand over Tâi-lô / Pe̍h-ōe-jī (docs/architecture/shorthand-input-roadmap.md D7c, D9, D12). Phase 1: web + macOS.",
+      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
       "values": { "hanji": "速拍", "tailo": "Sok-phah", "poj": "Sok-phah", "en": "Sok-phah", "ja": "速拍" }
     },
     "candidateDisplayMode": {

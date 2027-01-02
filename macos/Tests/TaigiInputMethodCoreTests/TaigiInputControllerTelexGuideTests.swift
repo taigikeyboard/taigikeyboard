@@ -212,6 +212,43 @@ final class TaigiInputControllerTelexGuideTests: XCTestCase {
         XCTAssertTrue(TelexGuidePanel.shared.isShowing)
     }
 
+    func testSokphah_makesTelexGuideInert_andHidesThenRestoresOpenGuide() async throws {
+        let session = try makeSession()
+        session.controller.performShortcutAction(.showTelexGuide)
+        XCTAssertTrue(TelexGuidePanel.shared.isShowing)
+
+        let hidden = expectation(description: "Sok-phah hides open Telex guide")
+        userDefaults.set(true, forKey: SettingsStore.Keys.isSokphahEnabled.name)
+        Task { @MainActor in
+            for _ in 0 ..< 50 where TelexGuidePanel.shared.isShowing {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            if !TelexGuidePanel.shared.isShowing {
+                hidden.fulfill()
+            }
+        }
+        await fulfillment(of: [hidden], timeout: 2)
+        XCTAssertTrue(session.controller.settings.isTelexGuideShown, "stored wish is preserved")
+
+        // Chord is inert while Sok-phah is active.
+        session.controller.performShortcutAction(.showTelexGuide)
+        XCTAssertFalse(TelexGuidePanel.shared.isShowing)
+        XCTAssertTrue(session.controller.settings.isTelexGuideShown)
+
+        // Turning Sok-phah off restores the guide.
+        let shown = expectation(description: "turning Sok-phah off restores Telex guide")
+        userDefaults.set(false, forKey: SettingsStore.Keys.isSokphahEnabled.name)
+        Task { @MainActor in
+            for _ in 0 ..< 50 where !TelexGuidePanel.shared.isShowing {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            if TelexGuidePanel.shared.isShowing {
+                shown.fulfill()
+            }
+        }
+        await fulfillment(of: [shown], timeout: 2)
+    }
+
     // MARK: - Ownership
 
     /// IMK activates the incoming session before it deactivates the outgoing

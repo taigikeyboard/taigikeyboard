@@ -13,8 +13,9 @@ use taigi_desktop_core::composing::{
     composing_key_may_swallow, pass_through_may_prepend, pass_through_may_swap, symbol_may_swap,
 };
 use taigi_desktop_core::keys::{
-    evaluate_press, shortcut_labels, tps_keyboard_rows, ChordRejection, ComposingAction,
-    ComposingKeyBindings, ComposingKeyChord, RecorderOutcome, RecorderTier, SymbolPickerIntent,
+    evaluate_press, shortcut_labels, sokphah_keyboard_rows, tps_keyboard_rows, ChordRejection,
+    ComposingAction, ComposingKeyBindings, ComposingKeyChord, RecorderOutcome, RecorderTier,
+    SymbolPickerIntent,
 };
 use taigi_desktop_core::settings::{
     keys, InputMode, InputModeRequest, SettingChoice, SettingsDocument,
@@ -26,10 +27,11 @@ use crate::proto::{
     chord_reply, desktop_request, desktop_response, press_reply, symbol_picker_reply, Chord,
     ChordReply, ChordRequest, ComposingShortcut, ComposingShortcutField, ComposingShortcutsReply,
     NoteRecentSymbolReply, NoteRecentSymbolRequest, PassThroughSwapReply, PassThroughSwapRequest,
-    PressReply, PressRequest, RecorderAction, SettingsSnapshot, SwitchInputModeReply,
-    SwitchInputModeRequest, SymbolPickerAction, SymbolPickerKeyRequest, SymbolPickerReply,
-    SymbolPickerSymbolsReply, SymbolPickerSymbolsRequest, SymbolSwapReply, SymbolSwapRequest,
-    TpsKeyCap, TpsKeyboardRow, TpsKeyboardRowsReply, TpsKeyboardRowsRequest,
+    PressReply, PressRequest, RecorderAction, SettingsSnapshot, SokphahKeyCap, SokphahKeyboardRow,
+    SokphahKeyboardRowsReply, SwitchInputModeReply, SwitchInputModeRequest, SymbolPickerAction,
+    SymbolPickerKeyRequest, SymbolPickerReply, SymbolPickerSymbolsReply,
+    SymbolPickerSymbolsRequest, SymbolSwapReply, SymbolSwapRequest, TpsKeyCap, TpsKeyboardRow,
+    TpsKeyboardRowsReply, TpsKeyboardRowsRequest,
 };
 use crate::runtime::{Refusal, DESKTOP_PLATFORM};
 use crate::session::navigation;
@@ -53,6 +55,9 @@ pub(crate) fn answer(
         Request::SymbolPickerKey(key) => symbol_picker_key(key, snapshot).map(Reply::SymbolPicker),
         Request::SwitchInputMode(switch) => switch_input_mode(switch).map(Reply::SwitchInputMode),
         Request::TpsKeyboardRows(rows) => tps_keyboard_rows_reply(rows).map(Reply::TpsKeyboardRows),
+        Request::SokphahKeyboardRows(_) => {
+            Ok(Reply::SokphahKeyboardRows(sokphah_keyboard_rows_reply()))
+        }
         Request::PassThroughSwap(swap) => {
             pass_through_swap(swap, snapshot).map(Reply::PassThroughSwap)
         }
@@ -294,6 +299,29 @@ fn tps_keyboard_rows_reply(
             })
             .collect(),
     })
+}
+
+/// The core's Sok-phah mini keyboard rows (36 caps, locked D5 table).
+fn sokphah_keyboard_rows_reply() -> SokphahKeyboardRowsReply {
+    SokphahKeyboardRowsReply {
+        rows: sokphah_keyboard_rows()
+            .into_iter()
+            .map(|row| SokphahKeyboardRow {
+                indent: row.indent,
+                caps: row
+                    .caps
+                    .into_iter()
+                    .map(|cap| SokphahKeyCap {
+                        label: cap.label.to_string(),
+                        key: cap.key.to_string(),
+                        initial: cap.initial.map(str::to_owned),
+                        vowel: cap.vowel.map(str::to_owned),
+                        coda: cap.coda.map(str::to_owned),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
 }
 
 /// The bindings the snapshot describes. A snapshot is required: the last
@@ -1131,5 +1159,21 @@ mod tests {
             ),
             Err(Refusal::Missing("settings"))
         );
+    }
+
+    #[test]
+    fn sokphah_keyboard_rows_returns_36_caps_from_core() {
+        let reply = sokphah_keyboard_rows_reply();
+        let counts: Vec<usize> = reply.rows.iter().map(|row| row.caps.len()).collect();
+        assert_eq!(counts, vec![10, 10, 9, 7]);
+        let w = reply.rows[1]
+            .caps
+            .iter()
+            .find(|cap| cap.key == "w")
+            .expect("W cap");
+        assert_eq!(w.label, "W");
+        assert_eq!(w.initial.as_deref(), Some("∅"));
+        assert_eq!(w.vowel.as_deref(), Some("oo"));
+        assert_eq!(w.coda, None);
     }
 }

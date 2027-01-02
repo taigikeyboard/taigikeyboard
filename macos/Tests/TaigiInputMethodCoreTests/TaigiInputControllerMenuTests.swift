@@ -179,6 +179,14 @@ final class TaigiInputControllerMenuTests: XCTestCase {
         XCTAssertEqual(flashes, ["方音符號", "台羅"])
     }
 
+    func testSokphahModeFlash_appendsSuffixForRomanization_andOmitsForTps() throws {
+        controller.settings.isSokphahEnabled = true
+        try select(Self.toggleRomanization)
+        try select(Self.toggleTps)
+        try select(Self.toggleTps)
+        XCTAssertEqual(flashes, ["白話字 · 速拍", "方音符號", "白話字 · 速拍"])
+    }
+
     func testCycleCandidateDisplayRow_withNoSession_cyclesAndFlashes_andIsInertUnderTps() throws {
         try select(Self.cycleCandidateDisplayMode)
         XCTAssertEqual(controller.settings.candidateDisplayMode, .combined)

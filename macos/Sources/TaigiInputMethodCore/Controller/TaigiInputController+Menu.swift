@@ -249,14 +249,14 @@ extension TaigiInputController {
 
     @MainActor
     private func performUnarmedMenuAction(_ action: ShortcutAction) {
-        guard !action.isInert(under: settings.inputMode) else { return }
+        guard !action.isInert(under: settings.inputMode, isSokphah: settings.isTypingSokphah) else { return }
         switch action {
         case .toggleRomanization:
             guard let mode = settings.switchInputMode(.toggleRomanization) else { return }
-            flash(mode.displayNameKey)
+            flashInputMode(mode)
         case .toggleTps:
             guard let mode = settings.switchInputMode(.toggleTps) else { return }
-            flash(mode.displayNameKey)
+            flashInputMode(mode)
         case .cycleCandidateDisplayMode:
             let next = settings.candidateDisplayMode.next
             settings.candidateDisplayMode = next

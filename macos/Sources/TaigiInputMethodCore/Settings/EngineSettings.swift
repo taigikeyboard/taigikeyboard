@@ -20,11 +20,12 @@ enum InputMode: String, CaseIterable, Sendable {
     }
 }
 
-/// Top-level input method picker projected onto `inputMode` and
-/// `lastRomanizationMode` (`settings.inputMethod`).
+/// Top-level input method picker projected onto `inputMode`,
+/// `lastRomanizationMode`, and `isSokphahEnabled` (`settings.inputMethod`).
 enum GeneralInputMethod: String, CaseIterable, Identifiable, Sendable {
     case romanization
     case tps
+    case sokphah
 
     var id: String {
         rawValue
@@ -34,6 +35,7 @@ enum GeneralInputMethod: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .romanization: .settingsOutputScriptRoman
         case .tps: .settingsTpsMode
+        case .sokphah: .settingsSokPhahMode
         }
     }
 }

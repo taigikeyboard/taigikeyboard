@@ -165,6 +165,22 @@ enum KeyRules {
         return reply?.rows
     }
 
+    /// The Sok-phah mini keyboard's four rows (36 caps, locked D5 table),
+    /// built by desktop-core. Reads no snapshot; nil (logged) on failure.
+    static func sokphahKeyboardRows() -> [Taigi_DesktopShell_SokphahKeyboardRow]? {
+        let reply = DesktopCoreBridge.roundtrip(
+            .sokphahKeyboardRows(Taigi_DesktopShell_SokphahKeyboardRowsRequest()),
+            op: "sokphahKeyboardRows",
+        ) {
+            if case let .sokphahKeyboardRows(reply) = $0 {
+                reply
+            } else {
+                nil
+            }
+        }
+        return reply?.rows
+    }
+
     /// The list the symbol picker opens with — desktop-core's
     /// (`symbol_picker_symbols`, from its compiled-in table): the stored
     /// recents it still has first, then the rest in file order. Nil (logged)

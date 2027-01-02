@@ -176,6 +176,17 @@ final class ComposingBackend {
         return session(.tpsKeyboardPress(message), in: request, op: "tpsKeyboardPress")?.effects
     }
 
+    /// A click on a cap of the Sok-phah mini keyboard: `key` typed directly
+    /// through `Input(key)`, even while the candidate list is focused.
+    func sokphahKeyboardPress(_ key: String, in request: ComposingRequest) -> [ComposingEffect]? {
+        guard owns(request.session) else { return nil }
+        var message = Taigi_DesktopShell_SokphahKeyboardPressRequest()
+        message.token = request.session.value
+        message.key = key
+        message.panel = Self.panel(request, attaches: false)
+        return session(.sokphahKeyboardPress(message), in: request, op: "sokphahKeyboardPress")?.effects
+    }
+
     /// A Shift tap during an active TPS composition: converts the phonetic
     /// symbol before the caret according to the manual conversion table.
     /// Answered `handled: false` with no effects when idle, outside TPS, when
@@ -467,6 +478,7 @@ final class ComposingBackend {
                 leadsWithLiteralRoman: list.leadsWithLiteralRoman,
                 anchorEndUTF16: Int(list.anchorEndUtf16),
                 selectedIndex: list.hasSelectedIndex ? Int(list.selectedIndex) : nil,
+                isPassiveSokphah: list.isPassiveSokphah,
             ))
         case .candidatesClosed:
             .candidatesClosed
@@ -474,6 +486,8 @@ final class ComposingBackend {
             CandidateNavigation(navigate.direction).map(ComposingEffect.navigate)
         case let .tpsKeyboardKeyTyped(typed):
             .tpsKeyboardKeyTyped(row: Int(typed.row), cap: Int(typed.cap))
+        case let .setCandidateFocus(focus):
+            .setCandidateFocus(isFocused: focus.isFocused)
         case nil:
             nil
         }

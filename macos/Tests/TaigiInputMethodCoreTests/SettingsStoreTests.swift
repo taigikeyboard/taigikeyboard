@@ -294,6 +294,57 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.candidateSlotKeySet, .bareKeys)
     }
 
+    func testSokphah_masksUnderTps_usesDigits_hidesTelexGuide_andResets() {
+        let store = makeStore()
+        store.userDefaults.set(true, forKey: SettingsStore.Keys.isFHyphenEnabled.name)
+        store.isTelexGuideShown = true
+        XCTAssertEqual(store.candidateSlotKeySet, .bareKeysWithoutF)
+        XCTAssertTrue(store.isTelexGuideWanted)
+
+        store.isSokphahEnabled = true
+        XCTAssertTrue(store.isTypingSokphah)
+        XCTAssertEqual(store.candidateSlotKeySet, .digits)
+        XCTAssertFalse(store.isTelexGuideWanted)
+
+        store.switchInputMode(.pick(.poj))
+        XCTAssertTrue(store.isTypingSokphah)
+        XCTAssertEqual(store.candidateSlotKeySet, .digits)
+
+        // TPS masks Sok-phah off while preserving the stored toggle.
+        store.switchInputMode(.pick(.tps))
+        XCTAssertFalse(store.isTypingSokphah)
+        XCTAssertTrue(store.isSokphahEnabled)
+        XCTAssertEqual(store.candidateSlotKeySet, .tpsDigits)
+
+        // Switching back restores Sok-phah.
+        store.switchInputMode(.toggleTps)
+        XCTAssertTrue(store.isTypingSokphah)
+        XCTAssertEqual(store.inputMethod, .sokphah)
+        XCTAssertEqual(store.displayedRomanization, .poj)
+
+        // Projected Input Method transitions preserve POJ and lastRomanizationMode.
+        XCTAssertEqual(store.setInputMethod(.tps), .tps)
+        XCTAssertEqual(store.inputMethod, .tps)
+        XCTAssertTrue(store.isSokphahEnabled)
+        XCTAssertEqual(store.displayedRomanization, .poj)
+        XCTAssertEqual(store.setInputMethod(.sokphah), .poj)
+        XCTAssertEqual(store.inputMethod, .sokphah)
+        XCTAssertTrue(store.isTypingSokphah)
+        XCTAssertEqual(store.setInputMethod(.romanization), .poj)
+        XCTAssertEqual(store.inputMethod, .romanization)
+        XCTAssertFalse(store.isSokphahEnabled)
+        XCTAssertEqual(store.setInputMethod(.sokphah), .poj)
+        XCTAssertEqual(store.inputMethod, .sokphah)
+        XCTAssertTrue(store.isTypingSokphah)
+
+        store.resetGeneralSettings()
+        XCTAssertFalse(store.isSokphahEnabled)
+        XCTAssertFalse(store.isTypingSokphah)
+        XCTAssertEqual(store.inputMethod, .romanization)
+        XCTAssertEqual(store.displayedRomanization, .tl)
+        XCTAssertNil(userDefaults.object(forKey: SettingsStore.Keys.isSokphahEnabled.name))
+    }
+
     func testInputMode_writesTheRawValueOthersCanRead() {
         makeStore().switchInputMode(.pick(.poj))
 

@@ -205,6 +205,35 @@ final class TaigiInputControllerKeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(session.client.writes.last, .setMarkedText("ㆩ", selectionLocation: 1))
     }
 
+    func testSokphah_forcesQwertyWhilePreservingSavedLayout_andRestoresWhenOff() async throws {
+        userDefaults.set("dvorak", forKey: SettingsStore.Keys.keyboardLayout.name)
+        userDefaults.set(true, forKey: SettingsStore.Keys.isSokphahEnabled.name)
+        let session = try makeSession()
+
+        XCTAssertEqual(session.client.keyboardLayoutOverrides, ["com.apple.keylayout.US"])
+        XCTAssertEqual(session.controller.settings.keyboardLayout, .dvorak)
+
+        let restored = expectation(description: "turning Sok-phah off restores Dvorak")
+        session.client.afterKeyboardLayoutOverride = { identifier in
+            if identifier == "com.apple.keylayout.Dvorak" {
+                restored.fulfill()
+            }
+        }
+        userDefaults.set(false, forKey: SettingsStore.Keys.isSokphahEnabled.name)
+        await fulfillment(of: [restored], timeout: 2)
+
+        // TPS still forces QWERTY regardless of stored Sok-phah.
+        userDefaults.set(true, forKey: SettingsStore.Keys.isSokphahEnabled.name)
+        let forcedAgain = expectation(description: "turning Sok-phah on forces QWERTY")
+        session.client.afterKeyboardLayoutOverride = { identifier in
+            if identifier == "com.apple.keylayout.US" {
+                forcedAgain.fulfill()
+            }
+        }
+        await fulfillment(of: [forcedAgain], timeout: 2)
+        session.client.afterKeyboardLayoutOverride = nil
+    }
+
     private func makeSession() throws -> (controller: TaigiInputController, client: RecordingTextInputClient) {
         let controller = try TestFixtures.makeInputController()
         controller.settings = SettingsStore(userDefaults: userDefaults)
