@@ -159,6 +159,7 @@ fn pick(config: &AppConfig, candidate: &CandidateMessage) {
             hanji: candidate.hanji.clone(),
             script: CommitScript::Lead as i32,
             roman: candidate.roman.clone(),
+            listing_token: None,
         }),
     );
 }

@@ -84,6 +84,8 @@ fn arb_intent() -> impl Strategy<Value = Intent> {
         any::<bool>().prop_map(|include_inn_variant| Intent::TpsManualConvert {
             include_inn_variant,
         }),
+        (arb_text(), any::<bool>())
+            .prop_map(|(suffix, remove)| Intent::EditBoundaryBeforeSuffix { suffix, remove }),
         Just(Intent::CommitRaw),
         Just(Intent::Reset),
     ]
@@ -120,7 +122,10 @@ proptest! {
                 }
             }
             match engine.snapshot_state().phase {
-                Phase::Idle => prop_assert_eq!(preedit.caret_utf16, 0),
+                Phase::Idle => {
+                    prop_assert_eq!(preedit.caret_utf16, 0);
+                    prop_assert_eq!(preedit.raw_caret, 0);
+                }
                 Phase::Continuous {
                     raw, caret, nailed, ..
                 } => {
@@ -129,6 +134,7 @@ proptest! {
                     prop_assert!(caret <= raw.len());
                     prop_assert!(raw.is_char_boundary(caret));
                     prop_assert_eq!(preedit.raw_input, raw);
+                    prop_assert_eq!(preedit.raw_caret, caret as u32);
                 }
             }
         }

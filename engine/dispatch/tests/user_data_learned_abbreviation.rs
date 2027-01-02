@@ -75,6 +75,7 @@ fn a_learned_phrase_is_listed_and_picked_through_its_abbreviation() {
             syllable_count: row.syllable_count,
             script: CommitScript::Lead as i32,
             roman: row.roman.clone(),
+            listing_token: None,
         },
     ));
     assert_eq!(

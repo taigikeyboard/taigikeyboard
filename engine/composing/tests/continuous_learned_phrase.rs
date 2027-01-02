@@ -52,6 +52,7 @@ fn pick((hanji, tl, consumed_bytes, syllable_count): Pick<'_>) -> Intent {
         syllable_count,
         script: Some(CommitScript::Roman),
         roman: tl.to_string(),
+        listing_token: None,
     }
 }
 
@@ -139,6 +140,7 @@ fn a_phrase_learns_the_stored_spelling_not_the_shown_hanji() {
         syllable_count: 2,
         script: Some(CommitScript::Hanji),
         roman: "khí-lâi".into(),
+        listing_token: None,
     };
     let fin = e.apply_learning(shown, &config_tl());
     assert_eq!(
@@ -171,6 +173,7 @@ fn confirm_composition_then_insert_learns_the_same_phrase_without_the_literal() 
                 hanji: Some("起來".into()),
                 script: protos::engine::CommitScript::Lead as i32,
                 roman: "khí-lâi".into(),
+                listing_token: None,
             }),
             text: "?".into(),
         },
@@ -299,6 +302,7 @@ fn commit(cand: &CandidateMessage) -> Intent {
         hanji: cand.hanji.clone(),
         consumed_bytes: cand.consumed_span_end,
         syllable_count: cand.syllable_count,
+        listing_token: None,
     });
     requests::decode_intent(&req(method)).expect("CommitContinuous decodes")
 }
@@ -1281,6 +1285,7 @@ fn roman_first_hanji_pick_then_insert_preserves_learning() {
                 hanji: Some("起來".into()),
                 script: protos::engine::CommitScript::Lead as i32,
                 roman: "khí-lâi".into(),
+                listing_token: None,
             }),
             text: "?".into(),
         },

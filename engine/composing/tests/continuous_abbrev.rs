@@ -694,10 +694,12 @@ fn the_record_matches_the_state_it_was_listed_for() {
     assert_eq!(abbreviation(&mut engine, sooi, &config), Some(true));
 }
 
-// A desktop caret move keeps the list on screen without a refetch; outside a
-// conversion the list does not depend on the caret, so the record holds.
+// Moving the caret changes the caret-scoped listing basis (`CaretPrefix(2)` →
+// `CaretPrefix(1)`): out-of-scope picks are ignored, a fetch at `s|i` replaces
+// the record with `CaretPrefix(1)`'s rows, and returning to `si|` without
+// refetching no longer matches the overwritten record until fetched again.
 #[test]
-fn a_caret_move_keeps_the_record() {
+fn a_caret_move_invalidates_the_record_until_back_in_scope() {
     let _lock = engine_install_lock();
     install_fixture();
     let config = config("tl");
@@ -709,6 +711,19 @@ fn a_caret_move_keeps_the_record() {
         },
         &config,
     );
+    assert_eq!(abbreviation(&mut engine, sooi.clone(), &config), None);
+    requests::apply(Fetch::default().intent(), &mut engine, &config);
+    engine.apply(
+        Intent::MoveCaret {
+            direction: Some(CaretDirection::Right),
+        },
+        &config,
+    );
+    assert_eq!(
+        abbreviation(&mut engine.clone(), sooi.clone(), &config),
+        Some(false)
+    );
+    requests::apply(Fetch::default().intent(), &mut engine, &config);
     assert_eq!(abbreviation(&mut engine, sooi, &config), Some(true));
 }
 
@@ -764,6 +779,7 @@ fn a_pick_confirmed_with_a_literal_counts_as_the_row_does() {
             syllable_count: row.syllable_count as u8,
             script: Some(CommitScript::Lead),
             roman: row.roman.clone(),
+            listing_token: None,
         }),
         text: "，".into(),
     };
@@ -782,6 +798,7 @@ fn sooi_pick(config: &AppConfig) -> Method {
         syllable_count: row.syllable_count,
         script: protos::engine::CommitScript::Lead as i32,
         roman: row.roman.clone(),
+        listing_token: None,
     })
 }
 
@@ -1072,6 +1089,7 @@ fn leading_hyphens_apply_boundary_zero_rule_and_leading_run_rendering() {
             syllable_count: ki_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: ki_row.roman.clone(),
+            listing_token: None,
         }),
         &cfg,
     );
@@ -1097,6 +1115,7 @@ fn leading_hyphens_apply_boundary_zero_rule_and_leading_run_rendering() {
             syllable_count: khl_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: khl_row.roman.clone(),
+            listing_token: None,
         }),
         &cfg,
     );
@@ -2136,6 +2155,7 @@ fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
             syllable_count: ki_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: ki_row.roman.clone(),
+            listing_token: None,
         }),
         &cfg_khin,
     );
@@ -2165,6 +2185,7 @@ fn tps_standalone_syllables_khinsiann_leading_boundary_and_aliases() {
             syllable_count: khl_row.syllable_count,
             script: protos::engine::CommitScript::Lead as i32,
             roman: khl_row.roman.clone(),
+            listing_token: None,
         }),
         &cfg_khin,
     );

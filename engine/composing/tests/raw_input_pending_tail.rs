@@ -126,6 +126,7 @@ fn invariant_holds_after_mid_commit_leaves_pending_tail() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "紙".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -174,6 +175,7 @@ fn invariant_holds_for_append_after_mid_commit() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "紙".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -222,6 +224,7 @@ fn invariant_holds_through_multi_step_mid_commit_chain() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "紙".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );
@@ -240,6 +243,7 @@ fn invariant_holds_through_multi_step_mid_commit_chain() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "你".to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );

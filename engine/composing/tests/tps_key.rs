@@ -194,6 +194,7 @@ fn engine_with_nailed_ka() -> Engine {
             syllable_count: 1,
             script: Some(composing::CommitScript::Lead),
             roman: "ka".to_string(),
+            listing_token: None,
         },
         &config_tps(),
     );

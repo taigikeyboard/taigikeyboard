@@ -48,6 +48,7 @@ fn commit_continuous(
         hanji: Some(hanji.to_owned()),
         consumed_bytes,
         syllable_count,
+        listing_token: None,
     })
 }
 
@@ -66,6 +67,7 @@ fn commit_resolved(
         syllable_count: 1,
         script: CommitScript::Lead as i32,
         roman: roman.to_owned(),
+        listing_token: None,
     })
 }
 

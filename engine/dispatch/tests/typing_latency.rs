@@ -87,6 +87,7 @@ impl Keyboard {
             hanji: first.hanji.clone(),
             script: CommitScript::Lead as i32,
             roman: first.roman.clone(),
+            listing_token: None,
         })
     }
 }

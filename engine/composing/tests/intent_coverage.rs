@@ -6,7 +6,8 @@ use composing::{requests, Engine, Intent};
 use protos::engine::composing_request::Method;
 use protos::engine::{
     Append, AppendHyphen, CommitContinuous, CommitPrediction, CommitPreeditThenInsertExternal,
-    CommitRaw, CommitScript as WireCommitScript, ComposingRequest, DeleteBackward, Reset, Start,
+    CommitRaw, CommitScript as WireCommitScript, ComposingRequest, DeleteBackward,
+    EditBoundaryBeforeSuffix, Reset, Start,
 };
 
 use crate::common;
@@ -91,6 +92,16 @@ fn every_method_decodes_to_its_intent() {
                 text: "🎉".into()
             },
         ),
+        (
+            Method::EditBoundaryBeforeSuffix(EditBoundaryBeforeSuffix {
+                suffix: "ang5".into(),
+                remove: true,
+            }),
+            Intent::EditBoundaryBeforeSuffix {
+                suffix: "ang5".into(),
+                remove: true,
+            },
+        ),
         (Method::Reset(Reset {}), Intent::Reset),
         (
             Method::CommitContinuous(CommitContinuous {
@@ -101,6 +112,7 @@ fn every_method_decodes_to_its_intent() {
                 hanji: Some("珠".into()),
                 script: WireCommitScript::Hanji as i32,
                 roman: "tsu".into(),
+                listing_token: None,
             }),
             Intent::CommitContinuous {
                 canonical_text: "珠".into(),
@@ -110,6 +122,7 @@ fn every_method_decodes_to_its_intent() {
                 syllable_count: 1,
                 script: Some(CommitScript::Hanji),
                 roman: "tsu".into(),
+                listing_token: None,
             },
         ),
         (
@@ -389,6 +402,7 @@ fn nail(engine: &mut Engine, display_text: &str, consumed_bytes: usize) {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: display_text.to_string(),
+            listing_token: None,
         },
         &config_tl(),
     );

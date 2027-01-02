@@ -29,7 +29,8 @@
 
 use crate::api::{
     Applied, CaretDirection, CommitScript, ComposingLearning, ContinuousPick, ConversionFrequency,
-    EngineState, Intent, ListedAbbreviations, ListingBasis, NailedSegment, Phase, Usage,
+    EngineState, Intent, ListedAbbreviations, ListingBasis, ListingScope, NailedSegment, Phase,
+    Usage,
 };
 use crate::commit_text::{
     commit_resolution, finalized_composition_resolution, resolve_commit_text,
@@ -145,6 +146,7 @@ pub(crate) fn apply(
             syllable_count,
             script,
             roman,
+            listing_token,
         } => {
             let pick = SegmentPick {
                 canonical_text,
@@ -158,6 +160,7 @@ pub(crate) fn apply(
                 pick,
                 script,
                 &roman,
+                listing_token,
                 config,
                 frequency,
                 listed,
@@ -189,6 +192,9 @@ pub(crate) fn apply(
         Intent::TpsManualConvert {
             include_inn_variant,
         } => tps_manual_convert(state, include_inn_variant, config, frequency),
+        Intent::EditBoundaryBeforeSuffix { suffix, remove } => {
+            edit_boundary_before_suffix(state, &suffix, remove, config, frequency)
+        }
         Intent::MoveCaret { direction } => move_caret(state, direction, config, frequency),
         Intent::CommitAsShown => return commit_as_shown(state, config, host_cursor),
         Intent::CommitAsTyped => commit_as_typed(state, config),
@@ -243,41 +249,39 @@ fn telex_key(
 
 /// `Intent::MoveCaret` — step the caret one char inside the pending tail
 /// (under a shown Hanji conversion, one word over a converted word), or jump
-/// it to the tail's start / end. The
-/// buffer is untouched, so the answer is the snapshot plus one
-/// `UpdatePreedit` carrying the new caret and nothing else: no
-/// `RefreshCandidates`, so candidates, highlight and page stay. A move the
-/// caret cannot make (a step past an edge — the caret never enters a nailed
-/// segment — or a jump to the edge it sits at) is a plain snapshot —
-/// except a step left from the start of a tail the request converts, which
-/// re-opens the last nailed segment ([`unnail_last`]) and answers as
-/// Backspace's un-nail does. A tail the request converts and the phase holds
-/// no conversion for is walked first; a new conversion is answered with the
-/// `UpdatePreedit` even when the step meets an edge.
+/// it to the tail's start / end. Outside a TPS Hanji conversion, moving the
+/// caret changes the caret-scoped candidate list, so the answer carries
+/// `UpdatePreedit` followed by `RefreshCandidates`; stepping left from `0`
+/// with a segment nailed un-nails it with [`UnnailedCaret::AfterIt`]. Under a
+/// TPS Hanji conversion, the answer carries `UpdatePreedit` and NO
+/// `RefreshCandidates`, and stepping left from `0` re-opens with
+/// [`UnnailedCaret::BeforeIt`]. `Start` never un-nails. A tail the request
+/// converts and the phase holds no conversion for is walked first; a new
+/// conversion is answered with `UpdatePreedit` even when the step meets an edge.
 fn move_caret(
     state: &mut EngineState,
     direction: Option<CaretDirection>,
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> ComposingResponse {
+    let is_converting = matches!(
+        &state.phase,
+        Phase::Continuous { raw, nailed, .. }
+            if crate::conversion::is_requested_for_composition(nailed, raw, config)
+    );
     if let Phase::Continuous {
         raw, caret, nailed, ..
     } = &state.phase
     {
-        let reopens = direction == Some(CaretDirection::Left)
-            && *caret == 0
-            && !nailed.is_empty()
-            && crate::conversion::is_requested_for_composition(nailed, raw, config);
+        let reopens = direction == Some(CaretDirection::Left) && *caret == 0 && !nailed.is_empty();
         if reopens {
+            let unnailed_caret = if is_converting {
+                UnnailedCaret::BeforeIt
+            } else {
+                UnnailedCaret::AfterIt
+            };
             let (nailed, tail) = (nailed.clone(), raw.clone());
-            return unnail_last(
-                state,
-                nailed,
-                tail,
-                UnnailedCaret::BeforeIt,
-                config,
-                frequency,
-            );
+            return unnail_last(state, nailed, tail, unnailed_caret, config, frequency);
         }
     }
     // A tail the request converts that holds no conversion for it (another
@@ -333,8 +337,48 @@ fn move_caret(
         if let Some(preedit) = &resp.preedit {
             resp.effect.push(update_preedit(preedit));
         }
+        if has_moved && !is_converting {
+            resp.effect.push(refresh_candidates());
+        }
     }
     resp
+}
+
+/// `Intent::EditBoundaryBeforeSuffix` — atomically insert (`remove = false`)
+/// or remove (`remove = true`) a single ASCII `-` immediately before `suffix`
+/// at the end of the pending tail, moving the caret to the end and emitting
+/// one `UpdatePreedit` + `RefreshCandidates`.
+fn edit_boundary_before_suffix(
+    state: &mut EngineState,
+    suffix: &str,
+    remove: bool,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> ComposingResponse {
+    let Phase::Continuous { raw, nailed, .. } = &state.phase else {
+        return noop(state, config);
+    };
+    if suffix.is_empty() || !raw.ends_with(suffix) {
+        return noop(state, config);
+    }
+    let boundary = raw.len() - suffix.len();
+    let new_raw = if remove {
+        if !raw[..boundary].ends_with('-') {
+            return noop(state, config);
+        }
+        let mut next = String::with_capacity(raw.len() - 1);
+        next.push_str(&raw[..boundary - 1]);
+        next.push_str(suffix);
+        next
+    } else {
+        let mut next = String::with_capacity(raw.len() + 1);
+        next.push_str(&raw[..boundary]);
+        next.push('-');
+        next.push_str(suffix);
+        next
+    };
+    let new_caret = new_raw.len();
+    step_continuous(state, new_raw, new_caret, nailed.clone(), config, frequency)
 }
 
 // Pending-tail edits around the caret. `caret` is a char boundary in
@@ -475,6 +519,7 @@ fn phase_preedit(phase: &Phase, config: &AppConfig) -> Preedit {
         raw_input: raw.clone(),
         display_text: display,
         caret_utf16: caret_utf16 as u32,
+        raw_caret: *caret as u32,
     }
 }
 
@@ -765,13 +810,13 @@ fn delete_backward(
 /// Nailed segments are **not** in the document, so backspace never emits
 /// `DeleteBackwardFromDocument`: it only re-shapes the single marked region.
 /// Three branches:
-///   1. pending non-empty → drop the char before the caret (nothing before
-///      it → no-op, the caret does not fall through into a nailed segment);
-///      if pending now empty
-///      AND nailed is also empty, exit to Idle and clear the marked region
-///      (no document char is touched — the char only ever lived in the
-///      marked region); else stay Continuous and re-render the combined
-///      composition.
+///   1. pending non-empty → drop the char before the caret (at `caret == 0`,
+///      outside a TPS Hanji conversion with segments nailed, un-nail the last
+///      segment keeping `pending` after it with [`UnnailedCaret::AfterIt`];
+///      otherwise no-op); if pending now empty AND nailed is also empty, exit
+///      to Idle and clear the marked region (no document char is touched — the
+///      char only ever lived in the marked region); else stay Continuous and
+///      re-render the combined composition.
 ///   2. pending empty AND nailed non-empty → **unnail** the last segment:
 ///      pop it, restore its `raw_text` as the new pending tail, roll back
 ///      NextWord's last-selected, and re-render the combined composition.
@@ -789,6 +834,18 @@ fn delete_backward_continuous(
 ) -> ComposingResponse {
     if !pending.is_empty() {
         let Some((new_pending, caret)) = delete_before_caret(&pending, caret) else {
+            if !nailed.is_empty()
+                && !crate::conversion::is_requested_for_composition(&nailed, &pending, config)
+            {
+                return unnail_last(
+                    state,
+                    nailed,
+                    pending,
+                    UnnailedCaret::AfterIt,
+                    config,
+                    frequency,
+                );
+            }
             return noop(state, config);
         };
         if new_pending.is_empty() && nailed.is_empty() {
@@ -1082,23 +1139,47 @@ fn commit_preedit_then_insert_external_under_continuous(
     response
 }
 
-/// `Phase::Continuous` segment commit of the resolved `display_text`.
-/// `consumed_bytes >= pending.len()` is the final-commit branch (exit to
-/// Idle); otherwise mid-commit (stay in Continuous). Programmer-error inputs
-/// (out-of-range or non-char-boundary `consumed_bytes`) collapse to `noop`
-/// rather than panicking.
-// Under **Model B (§10)** `display_text` is the segment's text **inside the
-// marked region**, not yet in the document. `canonical_text` is the
-// canonical dictionary key (`hanji.unwrap_or(roman)`) used for NextWord
-// association so learning stays mode-independent (user decision b). Model B:
-// a mid-commit emits NO `CommitTextReplacingPreedit` — it only re-renders
-// the combined marked region; the single literal document write happens at
-// final-commit (whole composition) or via Enter (`commit_raw_continuous`).
-// Returns what the commit did beside the response.
-fn nail_segment(
+/// Finalize an all-nailed composition (Model B): write every nailed segment's
+/// display text in one document commit, emit the terminal NextWord handshake,
+/// and return any eligible §50 learned phrase.
+fn finalize_nailed_composition(
+    state: &mut EngineState,
+    new_nailed: Vec<NailedSegment>,
+    config: &AppConfig,
+) -> (Applied, CommitOutcome) {
+    let combined = nailed_prefix(&new_nailed, config);
+    // The segment just pushed is the picked terminal word; R2: its
+    // canonical TL (raw-slice fallback) is the NextWord `roman`.
+    let terminal = next_word_nailed_terminal(&new_nailed);
+    // Learned phrases (§50): the whole composition, if it was a
+    // sequence of hanji picks, becomes one learned pair (or increments
+    // an existing dictionary/custom entry in dispatch).
+    let composition = learned_composition(&new_nailed, config);
+    let applied = Applied {
+        response: finalize(state, combined, terminal),
+        learning: ComposingLearning {
+            composition,
+            usage: None,
+        },
+    };
+    (applied, CommitOutcome::Finalized)
+}
+
+/// Standard continuous pick within the caret-scoped prefix
+/// `raw[..scope_len]` (`ListingScope::CaretPrefix`). `consumed_bytes` must lie
+/// in `1..=scope_len` on a UTF-8 char boundary.
+///
+/// When `new_pending` is empty, finalizes (Model B). Otherwise:
+/// - partial pick (`consumed_bytes < scope_len`): keeps the caret at the end of
+///   the remaining scoped prefix (`scope_len - consumed_bytes`);
+/// - completed prefix (`consumed_bytes == scope_len`): advances the caret to
+///   `new_pending.len()` so the user continues converting the right suffix
+///   without immediately re-entering `LastNailedSegment`.
+fn nail_caret_scoped_segment(
     state: &mut EngineState,
     display_text: String,
     pick: SegmentPick,
+    scope_len: usize,
     config: &AppConfig,
     frequency: Frequency<'_>,
 ) -> (Applied, CommitOutcome) {
@@ -1112,7 +1193,7 @@ fn nail_segment(
     let Phase::Continuous { raw, nailed, .. } = &state.phase else {
         return (noop(state, config).into(), CommitOutcome::Ignored);
     };
-    if !is_pick_of(raw, 0, consumed_bytes, &display_text) {
+    if consumed_bytes > scope_len || !is_pick_of(raw, 0, consumed_bytes, &display_text) {
         return (noop(state, config).into(), CommitOutcome::Ignored);
     }
     let mut new_nailed = nailed.clone();
@@ -1130,37 +1211,76 @@ fn nail_segment(
     new_nailed.push(segment);
 
     if new_pending.is_empty() {
-        // Final commit (Model B): the whole composition was in the marked
-        // region; write all nailed segments' display text to the document
-        // in one go, then exit to Idle. The single terminal WordSelected is
-        // the final segment, with the earlier nailed segments as `preceding`
-        // (behavioral-invariants §40).
-        // Pending is empty here, so the whole composition is just the
-        // nailed prefix (combined_display would append derived("") = "").
-        let combined = nailed_prefix(&new_nailed, config);
-        // The segment just pushed is the picked terminal word; R2: its
-        // canonical TL (raw-slice fallback) is the NextWord `roman`.
-        let terminal = next_word_nailed_terminal(&new_nailed);
-        // Learned phrases (§50): the whole composition, if it was a
-        // sequence of hanji picks, becomes one learned pair (or increments
-        // an existing dictionary/custom entry in dispatch).
-        let composition = learned_composition(&new_nailed, config);
-        let applied = Applied {
-            response: finalize(state, combined, terminal),
-            learning: ComposingLearning {
-                composition,
-                usage: None,
-            },
-        };
-        return (applied, CommitOutcome::Finalized);
+        return finalize_nailed_composition(state, new_nailed, config);
     }
 
-    // Mid-commit (Model B): stay in Continuous, NO document write — just
-    // re-render the combined marked region (nailed prefix + new pending).
-    // Accepting a candidate is a flush of what was typed, so the caret goes
-    // to the end of the tail that is left.
-    let caret = new_pending.len();
-    set_continuous(state, new_pending, caret, new_nailed, config, frequency);
+    let remaining_scope = scope_len - consumed_bytes;
+    let new_caret = if remaining_scope > 0 {
+        remaining_scope
+    } else {
+        new_pending.len()
+    };
+    set_continuous(state, new_pending, new_caret, new_nailed, config, frequency);
+    let response = nailed_response(state, config, refresh_candidates());
+    (response.into(), CommitOutcome::Nailed)
+}
+
+/// Reselect the last nailed segment (`ListingScope::LastNailedSegment`):
+/// replaces `last.raw_text[..consumed_bytes]` with the pick, keeps any
+/// unconsumed slice in front of the existing pending `raw`, and advances the
+/// caret to `scope_len - consumed_bytes` on a partial repick or
+/// `new_pending.len()` once the segment is finished (finalizing when nothing
+/// remains).
+fn reselect_last_nailed_segment(
+    state: &mut EngineState,
+    display_text: String,
+    pick: SegmentPick,
+    config: &AppConfig,
+    frequency: Frequency<'_>,
+) -> (Applied, CommitOutcome) {
+    let SegmentPick {
+        canonical_text: canonical,
+        association_tl,
+        hanji,
+        consumed_bytes,
+        syllable_count,
+    } = pick;
+    let Phase::Continuous { raw, nailed, .. } = &state.phase else {
+        return (noop(state, config).into(), CommitOutcome::Ignored);
+    };
+    let mut new_nailed = nailed.clone();
+    let Some(last) = new_nailed.pop() else {
+        return (noop(state, config).into(), CommitOutcome::Ignored);
+    };
+    let scope_len = last.raw_text.len();
+    if !is_pick_of(&last.raw_text, 0, consumed_bytes, &display_text) {
+        return (noop(state, config).into(), CommitOutcome::Ignored);
+    }
+    let replacement_raw = last.raw_text[..consumed_bytes].to_string();
+    let new_pending = format!("{}{raw}", &last.raw_text[consumed_bytes..]);
+    let segment = picked_segment(
+        &new_nailed,
+        replacement_raw,
+        display_text,
+        canonical,
+        association_tl,
+        hanji,
+        syllable_count,
+        config.learning_paused,
+    );
+    new_nailed.push(segment);
+
+    if new_pending.is_empty() {
+        return finalize_nailed_composition(state, new_nailed, config);
+    }
+
+    let remaining_scope = scope_len - consumed_bytes;
+    let new_caret = if remaining_scope > 0 {
+        remaining_scope
+    } else {
+        new_pending.len()
+    };
+    set_continuous_walked_afresh(state, new_pending, new_caret, new_nailed, config, frequency);
     let response = nailed_response(state, config, refresh_candidates());
     (response.into(), CommitOutcome::Nailed)
 }
@@ -1426,11 +1546,16 @@ struct SegmentPick {
     syllable_count: u8,
 }
 
-/// `Intent::CommitContinuous` (R5): [`nail_segment`] with the document text
-/// the engine resolves ([`resolve_commit_text`]), answering
-/// `ComposingResponse.commit` and, for a pick that nailed or finalized, its
-/// usage (`Applied.learning.usage`). A pick with no script, no canonical text, or a
-/// script it does not have, is ignored: no state change, no usage.
+/// `Intent::CommitContinuous` (R5): resolves the document text
+/// ([`resolve_commit_text`]) and routes through [`ListingScope::of`] —
+/// desktop TPS Hanji conversion ([`nail_pick_keeping_composition`] /
+/// [`reopen_last_nailed_for_pick`]), caret-scoped prefix
+/// ([`nail_caret_scoped_segment`]), or last-nailed reselection
+/// ([`reselect_last_nailed_segment`]) — answering `ComposingResponse.commit`
+/// and, for a pick that nailed or finalized, its usage
+/// (`Applied.learning.usage`). A pick whose `listing_token` does not match the
+/// live `ListingBasis`, or with no script, no canonical text, or a script it
+/// does not have, is ignored: no state change, no usage.
 ///
 /// The usage is an abbreviation pick (§46) when `listed` lists it
 /// ([`ListedAbbreviations`]).
@@ -1440,11 +1565,20 @@ fn commit_continuous(
     pick: SegmentPick,
     script: Option<CommitScript>,
     roman: &str,
+    listing_token: Option<u64>,
     config: &AppConfig,
     frequency: Frequency<'_>,
     listed: Option<&ListedAbbreviations>,
     host_cursor: Option<&HostCursorContext>,
 ) -> (Applied, bool) {
+    if let Some(expected) = listing_token {
+        let current = ListingBasis::of(&state.phase, config).map(|b| b.token());
+        if current != Some(expected) {
+            let mut response = noop(state, config);
+            response.commit = Some(commit_resolution(CommitOutcome::Ignored, None));
+            return (response.into(), false);
+        }
+    }
     let prev_arm = state.auto_space.composing_arm;
     let hanji = pick.hanji.as_deref().filter(|hanji| !hanji.is_empty());
     let resolved = script
@@ -1476,17 +1610,19 @@ fn commit_continuous(
         hanji: hanji.map(|_| pick.canonical_text.clone()),
         abbreviation,
     };
-    let word_list_start = ListingBasis::start_of(&state.phase, config);
-    let (mut applied, outcome) = match word_list_start {
-        Some(WordListStart::InTail(start)) => nail_pick_keeping_composition(
-            state,
-            resolved.text.clone(),
-            pick,
-            start,
-            config,
-            frequency,
-        ),
-        Some(WordListStart::LastNailed) => {
+    let scope = ListingScope::of(&state.phase, config);
+    let (mut applied, outcome) = match scope {
+        Some(ListingScope::Conversion(WordListStart::InTail(start))) => {
+            nail_pick_keeping_composition(
+                state,
+                resolved.text.clone(),
+                pick,
+                start,
+                config,
+                frequency,
+            )
+        }
+        Some(ListingScope::Conversion(WordListStart::LastNailed)) => {
             if reopen_last_nailed_for_pick(state, pick.consumed_bytes, &resolved.text) {
                 nail_pick_keeping_composition(
                     state,
@@ -1500,7 +1636,18 @@ fn commit_continuous(
                 (noop(state, config).into(), CommitOutcome::Ignored)
             }
         }
-        None => nail_segment(state, resolved.text.clone(), pick, config, frequency),
+        Some(ListingScope::CaretPrefix(scope_len)) => nail_caret_scoped_segment(
+            state,
+            resolved.text.clone(),
+            pick,
+            scope_len,
+            config,
+            frequency,
+        ),
+        Some(ListingScope::LastNailedSegment) => {
+            reselect_last_nailed_segment(state, resolved.text.clone(), pick, config, frequency)
+        }
+        None => (noop(state, config).into(), CommitOutcome::Ignored),
     };
     if outcome != CommitOutcome::Ignored {
         applied.learning.usage = Some(usage);
@@ -1574,6 +1721,7 @@ fn confirm_composition_then_insert(
             pick,
             candidate.script,
             &candidate.roman,
+            candidate.listing_token,
             config,
             frequency,
             listed,

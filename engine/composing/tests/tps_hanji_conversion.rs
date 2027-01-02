@@ -163,6 +163,7 @@ pub(crate) fn pick(hanji: &str, tl: &str, consumed_bytes: usize) -> Intent {
         syllable_count: 1,
         script: Some(CommitScript::Lead),
         roman: tl.into(),
+        listing_token: None,
     }
 }
 

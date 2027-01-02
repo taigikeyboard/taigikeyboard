@@ -676,6 +676,7 @@ pub fn pick_of(row: &CandidateMessage, script: CommitScript) -> Intent {
         syllable_count: row.syllable_count as u8,
         script: Some(script),
         roman: row.roman.clone(),
+        listing_token: None,
     }
 }
 

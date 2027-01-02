@@ -157,6 +157,7 @@ fn pending_context_is_the_last_nailed_segment() {
             syllable_count: 1,
             script: Some(CommitScript::Roman),
             roman: "真".to_string(),
+            listing_token: None,
         },
         &config,
     );

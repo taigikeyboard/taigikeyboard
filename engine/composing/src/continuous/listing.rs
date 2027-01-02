@@ -4,7 +4,7 @@
 //! filter both the fetch and the edge-word read apply.
 
 use super::{assemble_candidates, retain_first_by_key, Assembled, ListShape};
-use crate::api::{Engine, Phase, UserRows};
+use crate::api::{Engine, ListingScope, Phase, UserRows};
 use crate::derived::buffer_input_mode;
 use crate::WordListStart;
 use lexicon::dictionary_reader::NO_ROWID;
@@ -75,43 +75,77 @@ pub(crate) fn listing_buffer(engine: &Engine, config: &AppConfig) -> Option<List
     else {
         return None;
     };
-    let word_list_start = engine.word_list_start(config);
-    let shape = match word_list_start {
-        Some(_) => ListShape::Word,
-        None => ListShape::Sentence,
-    };
-    let (listed, list_start) = word_list_start
-        .unwrap_or(WordListStart::InTail(0))
-        .listed(nailed, tail);
-    // v3.5.9 D / C-3b — mode upgrade: the buffer's content, not the
-    // config, decides TPS. Any Bopomofo char (`phonetics::contains_tps`,
-    // the same detection `derived::derived_display` uses) makes the fetch
-    // `InputMode::Tps`, whatever `input_mode` says; a Bopomofo-free buffer
-    // composes under `composing_mode`, which reads the TPS layout
-    // (`input_mode = "tps"`, the only TPS wire — the engine ships inside
-    // each app) as TL. So a TPS buffer that opens with `-` or a lone tone
-    // mark takes the TL tables until its first Bopomofo glyph.
-    //
-    // Single-source mode flow into `assemble_candidates`: the seam
-    // derives every TPS-gated branch from `mode == InputMode::Tps`
-    // internally — pre-C-3b had a parallel `is_tps: bool` arg that
-    // duplicated this axis (`is_tps = contains_tps(raw)`, dual source
-    // of truth). Dropping the bool eliminates split-brain risk. The whole
-    // tail decides, also for a list starting inside it; the last nailed
-    // segment's list reads that segment too (the tail after a pick may be
-    // empty or tone marks only).
-    let mode = match word_list_start {
-        Some(WordListStart::LastNailed) => buffer_input_mode(&listed, config),
-        _ => buffer_input_mode(tail, config),
-    };
-    let prev_in_neutral = match word_list_start {
-        Some(WordListStart::LastNailed) => {
-            crate::nailed::nailed_ends_in_khinsiann(&nailed[..nailed.len().saturating_sub(1)])
+    let scope = ListingScope::of(&state.phase, config)?;
+    let (listed, list_start, shape, mode, prev_in_neutral, at_buffer_start) = match scope {
+        ListingScope::Conversion(word_list_start) => {
+            let (listed, list_start) = word_list_start.listed(nailed, tail);
+            // v3.5.9 D / C-3b — mode upgrade: the buffer's content, not the
+            // config, decides TPS. Any Bopomofo char (`phonetics::contains_tps`,
+            // the same detection `derived::derived_display` uses) makes the fetch
+            // `InputMode::Tps`, whatever `input_mode` says; a Bopomofo-free buffer
+            // composes under `composing_mode`, which reads the TPS layout
+            // (`input_mode = "tps"`, the only TPS wire — the engine ships inside
+            // each app) as TL. So a TPS buffer that opens with `-` or a lone tone
+            // mark takes the TL tables until its first Bopomofo glyph.
+            //
+            // Under a conversion, the whole tail decides, also for a list starting
+            // inside it; the last nailed segment's list reads that segment too (the
+            // tail after a pick may be empty or tone marks only).
+            let mode = match word_list_start {
+                WordListStart::LastNailed => buffer_input_mode(&listed, config),
+                WordListStart::InTail(_) => buffer_input_mode(tail, config),
+            };
+            let prev_in_neutral = match word_list_start {
+                WordListStart::LastNailed => crate::nailed::nailed_ends_in_khinsiann(
+                    &nailed[..nailed.len().saturating_sub(1)],
+                ),
+                WordListStart::InTail(start) if start > 0 => false,
+                WordListStart::InTail(_) => crate::nailed::nailed_ends_in_khinsiann(nailed),
+            };
+            let at_buffer_start = nailed.is_empty() && list_start == 0;
+            (
+                listed,
+                list_start,
+                ListShape::Word,
+                mode,
+                prev_in_neutral,
+                at_buffer_start,
+            )
         }
-        Some(WordListStart::InTail(start)) if start > 0 => false,
-        _ => crate::nailed::nailed_ends_in_khinsiann(nailed),
+        ListingScope::CaretPrefix(caret) => {
+            let listed = tail[..caret].to_string();
+            // Determine InputMode strictly from the listed slice so an unlisted
+            // suffix (e.g. TPS glyphs after a TL prefix) cannot switch lookup mode.
+            let mode = buffer_input_mode(&listed, config);
+            let prev_in_neutral = crate::nailed::nailed_ends_in_khinsiann(nailed);
+            let at_buffer_start = nailed.is_empty();
+            (
+                listed,
+                0,
+                ListShape::Sentence,
+                mode,
+                prev_in_neutral,
+                at_buffer_start,
+            )
+        }
+        ListingScope::LastNailedSegment => {
+            let (listed, nailed_before) = match nailed.split_last() {
+                Some((last, rest)) => (last.raw_text.clone(), rest),
+                None => (String::new(), &[][..]),
+            };
+            let mode = buffer_input_mode(&listed, config);
+            let prev_in_neutral = crate::nailed::nailed_ends_in_khinsiann(nailed_before);
+            let at_buffer_start = nailed_before.is_empty();
+            (
+                listed,
+                0,
+                ListShape::Sentence,
+                mode,
+                prev_in_neutral,
+                at_buffer_start,
+            )
+        }
     };
-    let at_buffer_start = nailed.is_empty() && list_start == 0;
     Some(ListingBuffer {
         tail: tail.clone(),
         listed,
@@ -150,12 +184,20 @@ pub(crate) fn listed_candidates(
     // letting the syllabifier / lexicon scan garbage. Ports the platform
     // D-8 guard (`LexiconService` Hanji classification) into the engine
     // so the behavior survives the Item 13 platform-fallback retire.
-    if is_hanji(raw) {
+    if raw.is_empty() || is_hanji(raw) {
         return Some(Listed {
-            raw: raw.to_owned(),
+            raw: if raw.is_empty() {
+                String::new()
+            } else {
+                raw.to_owned()
+            },
             segment_raw: String::new(),
             shift: 0,
-            mode: phonetics::InputMode::Tl,
+            mode: if raw.is_empty() {
+                mode
+            } else {
+                phonetics::InputMode::Tl
+            },
             keys: None,
             synth: None,
             candidates: Vec::new(),

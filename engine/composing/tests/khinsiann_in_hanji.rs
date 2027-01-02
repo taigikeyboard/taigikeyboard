@@ -272,6 +272,7 @@ fn pick_candidate(
             syllable_count: cand.syllable_count as u8,
             script: Some(script),
             roman: cand.roman.clone(),
+            listing_token: None,
         },
         cfg,
     )

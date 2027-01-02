@@ -171,11 +171,15 @@ fn row(s: &Stroke, key: i32) -> Row<'_> {
     r
 }
 
+fn has_composition(s: &Stroke) -> bool {
+    s.composing || !s.raw.is_empty()
+}
+
 fn space_label(s: &Stroke) -> &'static str {
-    if s.raw.is_empty() {
-        "␣"
-    } else {
+    if has_composition(s) {
         "⇥"
+    } else {
+        "␣"
     }
 }
 
@@ -975,11 +979,11 @@ fn space_action(s: &Stroke, elapsed: i32) -> &'static str {
             .iter()
             .any(|p| p[0].unsigned_abs() >= 16 && p[0].unsigned_abs() > p[1].unsigned_abs())
     };
-    match s.raw.is_empty() {
-        false if held_center(s) => "choose",
+    match has_composition(s) {
+        true if held_center(s) => "choose",
         _ if elapsed > 340 || slid() => "cursor",
-        true => "space",
-        false => "next",
+        false => "space",
+        true => "next",
     }
 }
 
@@ -1297,9 +1301,9 @@ fn decode(s: &Stroke) -> Output {
     }
     let mut repeated = String::new();
     if out.action == "repeat" {
-        if s.raw.is_empty() {
+        if !has_composition(s) {
             repeated = repeat_committed(s);
-        } else {
+        } else if !s.raw.is_empty() {
             let last = repeat_last(s);
             if !last.is_empty() {
                 out.tokens.push(last)
@@ -2473,5 +2477,36 @@ mod tests {
         let bank = |ms| flick(17, &[0, 0, 0, 0, 0, ms], "").labels;
         assert_eq!(bank(250), bank(60));
         assert_ne!(bank(260), bank(60));
+    }
+
+    #[test]
+    fn all_nailed_empty_raw_composition_keeps_space_key_in_candidate_mode() {
+        let legend = |composing| {
+            let s = Stroke {
+                mode: "tl".into(),
+                key: -1,
+                raw: String::new(),
+                composing,
+                ..Default::default()
+            };
+            resolve(&s).labels[14 * 9].clone()
+        };
+        assert_eq!(legend(false), "␣");
+        assert_eq!(legend(true), "⇥");
+
+        let stroke = |path: &[i32]| {
+            let s = Stroke {
+                mode: "tl".into(),
+                key: 14,
+                raw: String::new(),
+                composing: true,
+                path: path.to_vec(),
+                ..Default::default()
+            };
+            resolve(&s)
+        };
+        assert_eq!(stroke(&[0, 0, 0, 0, 0, 80]).action, "next");
+        assert_eq!(stroke(&[0, 0, 0, 0, 0, 350]).action, "choose");
+        assert_eq!(stroke(&[0, 0, 0, 30, 0, 80]).action, "cursor");
     }
 }

@@ -63,6 +63,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
                 hanji: pick.hanji,
                 consumed_bytes: pick.consumed_bytes as usize,
                 syllable_count: clamp_syllable_count(pick.syllable_count),
+                listing_token: pick.listing_token,
             }),
             text: m.text,
         },
@@ -80,6 +81,7 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
             hanji: m.hanji,
             consumed_bytes: m.consumed_bytes as usize,
             syllable_count: clamp_syllable_count(m.syllable_count),
+            listing_token: m.listing_token,
         },
         Method::CommitPrediction(m) => Intent::CommitPrediction {
             script: commit_script(m.script()),
@@ -95,6 +97,10 @@ pub fn decode_intent(req: &ComposingRequest) -> Result<Intent, ComposingError> {
         },
         Method::TpsManualConvert(m) => Intent::TpsManualConvert {
             include_inn_variant: m.include_inn_variant,
+        },
+        Method::EditBoundaryBeforeSuffix(m) => Intent::EditBoundaryBeforeSuffix {
+            suffix: m.suffix,
+            remove: m.remove,
         },
         Method::CommitAsShown(_) => Intent::CommitAsShown,
         Method::CommitAsTyped(_) => Intent::CommitAsTyped,
@@ -246,7 +252,9 @@ fn handle_fetch_at_pos(
     };
     // Before the wire encoding drops `coverage_kind`; the spans are already
     // in the coordinates a pick's `consumed_bytes` uses.
-    let listing = engine.listing_basis(config).map(|basis| {
+    let basis = engine.listing_basis(config);
+    let listing_token = basis.as_ref().map_or(0, crate::api::ListingBasis::token);
+    let listing = basis.map(|basis| {
         let rows = listed
             .candidates
             .iter()
@@ -299,7 +307,13 @@ fn handle_fetch_at_pos(
         candidates
     };
     (
-        with_continuous(snapshot, ContinuousResponse { candidates }),
+        with_continuous(
+            snapshot,
+            ContinuousResponse {
+                candidates,
+                listing_token,
+            },
+        ),
         listing,
     )
 }

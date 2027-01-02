@@ -84,6 +84,7 @@ fn literal_picks_reuse_existing_keys_and_keep_tone_boundaries_distinct() {
                     script: CommitScript::Roman as i32,
                     consumed_bytes: raw.len() as u32,
                     syllable_count: candidate.syllable_count,
+                    listing_token: None,
                 }),
                 now_ms,
             );

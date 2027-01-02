@@ -21,6 +21,7 @@ fn pick(script: CommitScript, roman: &str, hanji: Option<&str>, tl: &str, bytes:
         syllable_count: 1,
         script: script as i32,
         roman: roman.into(),
+        listing_token: None,
     })
 }
 
@@ -288,6 +289,7 @@ fn hanji_led_mixed_han_lo_and_roman_picks_preserve_internal_and_trailing_spacing
         syllable_count: 2,
         script: CommitScript::Lead as i32,
         roman: "siánn-mih".into(),
+        listing_token: None,
     };
     let nailed = send(
         &handle,
@@ -312,6 +314,7 @@ fn hanji_led_mixed_han_lo_and_roman_picks_preserve_internal_and_trailing_spacing
         syllable_count: 2,
         script: CommitScript::Other as i32,
         roman: "tāi-tsì".into(),
+        listing_token: None,
     });
     let finalized_roman = send(&handle, 1, taitsi_roman, &config);
     assert_eq!(
@@ -335,6 +338,7 @@ fn hanji_led_mixed_han_lo_and_roman_picks_preserve_internal_and_trailing_spacing
         syllable_count: 2,
         script: CommitScript::Lead as i32,
         roman: "tāi-tsì".into(),
+        listing_token: None,
     });
     let finalized_hanji = send(&handle, 2, taitsi_hanji, &config);
     assert_eq!(
