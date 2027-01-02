@@ -1,7 +1,7 @@
 //! Lattice-edge lookups: the key an edge is fetched with, and the words /
 //! toneless bodies every edge offers.
 
-use crate::shadow::{custom_toneless_key, strip_tones_for_mode, tl_literal_toneless_key};
+use crate::shadow::{custom_toneless_keys, strip_tones_for_mode, tl_literal_toneless_key};
 use lexicon::{homophone_words_for_key, ConsumedSpan, ContinuousFetchCtx};
 
 /// The rows `map` ([`edge_key_map`]) holds under an edge's `key` that `admits`
@@ -50,12 +50,14 @@ pub(super) fn edge_key_map<'a, T>(
                     .or_default()
                     .push(row);
             };
-            if let Some(alias) = phonetics::nasal_oo_alias_spelling(&key) {
-                register(&alias);
-            }
-            let or_variant = phonetics::tps_notone_or_variant(&key);
-            if !or_variant.is_empty() {
-                register(&or_variant);
+            if !key.starts_with(phonetics::KeyFamily::Sh.prefix()) {
+                if let Some(alias) = phonetics::nasal_oo_alias_spelling(&key) {
+                    register(&alias);
+                }
+                let or_variant = phonetics::tps_notone_or_variant(&key);
+                if !or_variant.is_empty() {
+                    register(&or_variant);
+                }
             }
             register(&key);
         }
@@ -66,7 +68,7 @@ pub(super) fn edge_key_map<'a, T>(
 /// The walker edge keys of a stored custom roman: [`custom_toneless_key`], and
 /// under TPS the TL `eng` / `ek` reading beside it.
 pub(super) fn custom_edge_keys(roman: &str, mode: phonetics::InputMode) -> Vec<String> {
-    custom_toneless_key(roman, mode)
+    custom_toneless_keys(roman, mode)
         .into_iter()
         .chain(tl_literal_toneless_key(roman, mode))
         .collect()

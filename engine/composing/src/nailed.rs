@@ -594,17 +594,34 @@ fn nailed_join(nailed: &[NailedSegment], text: SegmentText, config: &AppConfig) 
 
 /// The Model B composing-buffer surface for a `(nailed, raw)` pair:
 /// `Σ nailed[i].display_text` followed by the derived display of the
-/// pending `raw` tail. **Single source of truth** — both
+/// pending `raw` tail. **Single source of truth** — for non-`sh` modes, both
 /// [`Phase::composing_display`] and the `transition.rs` Continuous paths
 /// route through this so the rendered preedit and the hard-finalize commit
-/// can never diverge (Codex post-impl review point). The one preedit that
-/// is not this string is a shown Hanji conversion (`transition::phase_preedit`),
-/// which `CommitAsShown` and `CommitPreeditThenInsertExternal` write; the
-/// other commits write this one.
+/// stay identical (except a shown TPS Hanji conversion from
+/// `transition::phase_preedit`, which `CommitAsShown` and
+/// `CommitPreeditThenInsertExternal` write). Under `InputMode::Sh`, commits
+/// route through [`combined_commit_display`] instead so shorthand decoding
+/// (D7b Design X) and opt-in visual preedit spaces
+/// (`AppConfig.sh_preedit_syllable_spaces`, behavioral-invariants §67) never
+/// leak into committed text.
 ///
 /// [`Phase::composing_display`]: crate::api::Phase::composing_display
 pub(crate) fn combined_display(nailed: &[NailedSegment], raw: &str, config: &AppConfig) -> String {
     combined_display_with_tail(nailed, raw, config).0
+}
+
+/// [`combined_display`] for commits that decode a pending Sok-phah tail (D7b Design X).
+pub(crate) fn combined_commit_display(
+    nailed: &[NailedSegment],
+    raw: &str,
+    config: &AppConfig,
+) -> String {
+    join_nailed_prefix_and_tail(
+        nailed,
+        &crate::derived::commit_tail_display(raw, config),
+        config,
+    )
+    .0
 }
 
 /// [`combined_display`] plus the byte offset where the pending tail's derived
@@ -727,6 +744,8 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            prefer_poj_output: false,
+            sh_preedit_syllable_spaces: false,
         }
     }
 

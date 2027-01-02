@@ -13,6 +13,7 @@ mod neutral_tone_piece_prod;
 mod one_syllable_segment_prod;
 mod oov_syllable_synth_prod;
 mod phrase_dead_end_prod;
+mod shorthand;
 mod telex_prod;
 mod tl_eng_and_tps_ng_coda;
 mod tps_boundary_abbrev_prod;

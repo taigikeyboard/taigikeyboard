@@ -270,6 +270,7 @@ pub fn canonical_tl_form(text: &str, mode: InputMode) -> String {
         // patterns to substitute). Only the ㆳ glyph alias folds onto ㆪ, so a
         // raw commit typed with either glyph keys one user_frequency.db row.
         InputMode::Tps => text.chars().map(crate::tps::fold_tps_glyph_alias).collect(),
+        InputMode::Sh => crate::shorthand::sh_canonical_tl_from_raw(text),
         InputMode::English => text.to_string(),
     }
 }

@@ -144,7 +144,7 @@ message AppConfig {
   reserved "tone_mode", "is_association_recording_enabled", "platform_id",
       "hyphenless_roman";
 
-  // "tl" | "poj" | "tps" | "english".
+  // "tl" | "poj" | "tps" | "sh" | "english".
   string input_mode = 2;
   bool oo_doubletap_enabled = 3;
   bool nn_doubletap_enabled = 4;
@@ -223,6 +223,17 @@ message AppConfig {
   // read and rank with existing learned data. Negative/opt-in so an un-wired
   // sender keeps learning active.
   bool learning_paused = 27;
+  // When `input_mode == "sh"` (Sok-phah shorthand), `true` renders romanization
+  // output (candidates, Han-Lo roman runs, NextWord predictions, Design X
+  // `Shift+Enter` decode) in POJ instead of TL. Ignored by other modes.
+  bool prefer_poj_output = 28;
+  // When true under `input_mode = "sh"` (Sok-phah), `derived_display` inserts
+  // ASCII spaces at phonetic syllable boundaries (`phonetics::sh_syllable_boundaries`)
+  // so single-string native IME preedit hosts (macOS IMKit, Windows TSF,
+  // Linux IBus/Fcitx5) render visual syllable breaks while keeping raw input,
+  // candidate lookup, and all commit paths space-free (#1607). Defaults false
+  // so hosts with zero-character CSS gaps (Web) keep raw preedit unchanged.
+  bool sh_preedit_syllable_spaces = 29;
 }
 
 // Per-rule toggles for TPS keystroke auto-correct (`engine/phonetics/src/tps_adjust.rs`).

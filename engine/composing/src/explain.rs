@@ -176,12 +176,15 @@ pub fn mechanism(
     let mut segmentation = if listed.blocked {
         crate::continuous::Segmentation::default()
     } else {
+        let renders_poj = listed.mode == phonetics::InputMode::Poj
+            || (listed.mode == phonetics::InputMode::Sh && config.prefer_poj_output);
         crate::continuous::explain_segmentation(
             &listed.segment_raw,
             listed.keys.as_ref(),
             listed.synth.as_ref(),
             &user_rows.frequency,
             listed.mode,
+            renders_poj,
             config.khinsiann_in_hanji,
             listed.prev_in_neutral,
             listed.at_buffer_start,

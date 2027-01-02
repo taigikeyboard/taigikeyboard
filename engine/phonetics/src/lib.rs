@@ -29,6 +29,7 @@ mod poj;
 mod punctuation;
 mod reading_key;
 mod separators;
+mod shorthand;
 mod syllable;
 mod tables;
 mod tl;
@@ -55,6 +56,14 @@ pub use normalization::{
     has_tone_marks, is_combining_tone_mark, normalize_input, taigi_unicode_base_form,
 };
 pub use poj::to_poj;
+pub use shorthand::{
+    decode_sh_buffer, decode_sh_syllable, encode_tl_num_line, encode_tl_num_line_variants,
+    encode_tl_syllable, encode_tl_token_sh_parts, expand_sh_variants, is_sh_non_initial_letter,
+    recase_sh_roman, sh_canonical_tl_from_raw, sh_key_hint_from_tl, sh_medial_packed_alias,
+    sh_nnh_short_alias, sh_notone_from_tl, sh_notone_variants_from_tl,
+    sh_num_syllable_ends_from_tl, sh_num_syllable_ends_variants_from_tl, sh_syllable_alias,
+    sh_syllable_boundaries,
+};
 pub use syllable::{
     canonicalize_poj_syllable, canonicalize_syllable, canonicalize_tl_syllable, is_stop_coda,
     is_valid_syllable, nasal_oo_alias_spelling, normalize_to_poj, normalize_to_tl,

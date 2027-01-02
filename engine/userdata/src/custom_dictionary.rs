@@ -20,12 +20,14 @@ const TABLE_NAME: &str = "custom_dictionary";
 const SEARCH_KEY_TABLE_NAME: &str = "custom_search_key";
 /// Raise it when `derive_custom_search_keys` changes:
 /// `rederive_search_keys_if_needed` then rebuilds every entry's keys once.
+/// v12: search keys include Sok-phah (`sh`) readings —
+/// `rederive_search_keys_if_needed` rebuilds every entry's keys once.
 /// v11 (2026-12-23): TL `eng` is filed under its own keys (`ㄝㄥ`, `teng`)
 /// beside POJ's `ing`. The number is above every stamp in use (Android's
 /// former `DATABASE_VERSION` 10, iOS 6, macOS / desktop 4; portability D5), so
 /// files the engine had already taken over are rebuilt too. A file above it is
 /// from a later build and stays closed.
-const SCHEMA_VERSION: i64 = 11;
+const SCHEMA_VERSION: i64 = 12;
 /// One transaction per this many accepted rows, so a large import never
 /// holds the write lock for its whole run.
 const IMPORT_CHUNK_SIZE: usize = 500;

@@ -8,8 +8,12 @@
 //! This is the rendering primitive behind [`crate::api::Phase::raw_input`] —
 //! see `docs/engine/continuous-commit-and-display.md` §10.2 / §10.3 clarification β
 //! for the `rawInput` contract. Each tone digit closes a segment and marks it
-//! (`tai5gi2` → `tâigí`); user-typed hyphens and spaces are preserved, and the
-//! engine never inserts a separator of its own (behavioral-invariants §30).
+//! (`tai5gi2` → `tâigí`); under TL/POJ user-typed hyphens and spaces are
+//! preserved and the engine never inserts a separator of its own
+//! (behavioral-invariants §30). Under Sok-phah (`InputMode::Sh`), hosts may opt
+//! in to visual syllable spaces via `AppConfig.sh_preedit_syllable_spaces`
+//! (`#1607`, behavioral-invariants §67); those spaces exist only in preedit
+//! display and never enter raw input or commits.
 
 use protos::engine::AppConfig;
 
@@ -20,7 +24,52 @@ pub(crate) fn derived_display(raw: &str, config: &AppConfig) -> String {
     if phonetics::api::contains_tps(raw) {
         return strip_tps_separator_markers(raw);
     }
+    if config.is_sh_layout() {
+        if config.sh_preedit_syllable_spaces {
+            return insert_sh_syllable_spaces(raw);
+        }
+        return raw.to_string();
+    }
     phonetics::api::normalize_tone(raw, config)
+}
+
+/// Inserts ASCII spaces at Sok-phah phonetic syllable boundaries so
+/// single-string native preedit hosts display visual breaks without altering
+/// the raw buffer (`#1607`).
+fn insert_sh_syllable_spaces(raw: &str) -> String {
+    let boundaries = phonetics::sh_syllable_boundaries(raw);
+    if boundaries.is_empty() {
+        return raw.to_string();
+    }
+    let mut out = String::with_capacity(raw.len() + boundaries.len());
+    let mut last = 0;
+    for boundary in boundaries {
+        out.push_str(&raw[last..boundary]);
+        out.push(' ');
+        last = boundary;
+    }
+    out.push_str(&raw[last..]);
+    out
+}
+
+/// The tail text written when committing a pending tail directly (Design X, D7b):
+/// Sok-phah decodes the raw shorthand buffer to TL or POJ; other modes match
+/// [`derived_display`].
+pub(crate) fn commit_tail_display(raw: &str, config: &AppConfig) -> String {
+    if raw.is_empty() {
+        return String::new();
+    }
+    if phonetics::api::contains_tps(raw) {
+        return strip_tps_separator_markers(raw);
+    }
+    if config.is_sh_layout() {
+        return phonetics::decode_sh_buffer(
+            raw,
+            config.renders_poj(),
+            phonetics::case_transform::nasal_marker_case_mode(config),
+        );
+    }
+    derived_display(raw, config)
 }
 
 /// The text a raw buffer is learned under — what [`derived_display`]
@@ -30,6 +79,9 @@ pub(crate) fn derived_display(raw: &str, config: &AppConfig) -> String {
 pub(crate) fn learning_text(raw: &str, config: &AppConfig) -> String {
     if phonetics::api::contains_tps(raw) {
         return strip_tps_separator_markers(raw);
+    }
+    if config.is_sh_layout() {
+        return phonetics::sh_canonical_tl_from_raw(raw);
     }
     phonetics::api::literal_learning_text(raw, config)
 }
@@ -120,8 +172,26 @@ pub(crate) fn display_caret_utf16(
     if caret >= raw.len() {
         return display.encode_utf16().count();
     }
+    if config.is_sh_layout() && config.sh_preedit_syllable_spaces {
+        // Match the lockstep walk below: count every character starting strictly
+        // before `caret` (clamping an off-boundary byte offset to the end of its
+        // character) plus every virtual space inserted strictly before `caret`.
+        // Strict `< caret` keeps a caret sitting right at a syllable boundary
+        // BEFORE the virtual space (`tj5| gi2`), matching Web's `.preedit-caret`
+        // before `.preedit-gap`.
+        let raw_utf16: usize = raw
+            .char_indices()
+            .take_while(|&(offset, _)| offset < caret)
+            .map(|(_, c)| c.len_utf16())
+            .sum();
+        let inserted_spaces = phonetics::sh_syllable_boundaries(raw)
+            .into_iter()
+            .filter(|&b| b < caret)
+            .count();
+        return raw_utf16 + inserted_spaces;
+    }
     let mut display_chars = display.chars().peekable();
-    let consumed_digits = if phonetics::api::contains_tps(raw) {
+    let consumed_digits = if phonetics::api::contains_tps(raw) || config.is_sh_layout() {
         Vec::new()
     } else {
         phonetics::api::consumed_tone_digit_offsets(raw, config)
@@ -228,6 +298,8 @@ mod tests {
             han_lo_in_word_hyphen_enabled: false,
             nasal_marker_case_mode: 0,
             learning_paused: false,
+            prefer_poj_output: false,
+            sh_preedit_syllable_spaces: false,
         }
     }
 
@@ -655,5 +727,47 @@ mod tests {
     fn raw_input_tl_keeps_a_literal_space() {
         let phase = pending("tai uan");
         assert_eq!(phase.raw_input(&config_tl()), "tai uan");
+    }
+
+    // INVARIANT_sh_preedit_syllable_spaces (§67)
+    #[test]
+    fn derived_display_sh_inserts_syllable_spaces_only_when_enabled() {
+        let off = AppConfig {
+            input_mode: "sh".to_string(),
+            sh_preedit_syllable_spaces: false,
+            ..config_tl()
+        };
+        let on = AppConfig {
+            sh_preedit_syllable_spaces: true,
+            ..off.clone()
+        };
+        for (raw, expected_on) in [
+            ("tj5gi2", "tj5 gi2"),
+            ("tjwzn", "tj wzn"),
+            ("tj5-gi2", "tj5-gi2"),
+            ("---", "---"),
+            ("tj", "tj"),
+        ] {
+            assert_eq!(derived_display(raw, &on), expected_on, "enabled: {raw}");
+            assert_eq!(derived_display(raw, &off), raw, "disabled: {raw}");
+        }
+    }
+
+    // INVARIANT_sh_preedit_syllable_spaces (§67)
+    #[test]
+    fn display_caret_sh_steps_across_virtual_syllable_spaces() {
+        let on = AppConfig {
+            input_mode: "sh".to_string(),
+            sh_preedit_syllable_spaces: true,
+            ..config_tl()
+        };
+        let (display, boundaries) = caret_map("tj5gi2", &on);
+        assert_eq!(display, "tj5 gi2");
+        // caret=3 sits right at the boundary before the virtual space.
+        assert_eq!(boundaries, vec![0, 1, 2, 3, 5, 6, 7]);
+
+        let (display, boundaries) = caret_map("tjwzn", &on);
+        assert_eq!(display, "tj wzn");
+        assert_eq!(boundaries, vec![0, 1, 2, 4, 5, 6]);
     }
 }

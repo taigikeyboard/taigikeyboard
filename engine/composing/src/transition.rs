@@ -39,7 +39,7 @@ use crate::derived::{
     buffer_input_mode, derived_display, display_caret_utf16, learning_text,
     strip_tps_separator_markers,
 };
-use crate::nailed::{combined_display, join_nailed_prefix_and_tail, nailed_prefix};
+use crate::nailed::{combined_commit_display, join_nailed_prefix_and_tail, nailed_prefix};
 use protos::engine::composing_response::Preedit;
 use protos::engine::effect;
 use protos::engine::AppConfig;
@@ -905,7 +905,7 @@ fn commit_raw_continuous(
     config: &AppConfig,
     host_cursor: Option<&HostCursorContext>,
 ) -> ComposingResponse {
-    let combined = combined_display(&nailed, &raw, config);
+    let combined = combined_commit_display(&nailed, &raw, config);
     // Defensive guard: empty composition (no nailed, empty raw) violates the
     // "Continuous is non-empty in at least one of pending / nailed"
     // invariant and is unreachable under normal flow. noop, don't panic.
@@ -1046,7 +1046,10 @@ fn start_under_continuous(
 /// pending tail — its Hanji conversion when the request asks for one, else
 /// its derived display) plus the external text are committed in one
 /// `CommitTextReplacingPreedit` — nailed segments were never in the
-/// document, so they must ride the commit here too. Then exits Continuous.
+/// document, so they must ride the commit here too. Under `InputMode::Sh`,
+/// the pending tail is instead decoded via [`combined_commit_display`]
+/// (D7b Design X, space-free per behavioral-invariants §67) rather than
+/// written as raw or spaced preedit text. Then exits Continuous.
 /// Empty `text` collapses to `noop`.
 fn commit_preedit_then_insert_external_under_continuous(
     state: &mut EngineState,
@@ -1057,7 +1060,12 @@ fn commit_preedit_then_insert_external_under_continuous(
     if external.is_empty() {
         return noop(state, config);
     }
-    let preedit = phase_preedit(&state.phase, config).display_text;
+    let preedit = match &state.phase {
+        Phase::Continuous { raw, nailed, .. } if config.is_sh_layout() => {
+            combined_commit_display(nailed, raw, config)
+        }
+        _ => phase_preedit(&state.phase, config).display_text,
+    };
     let prev_arm = state.auto_space.composing_arm;
     let verdict = crate::auto_space::resolve_commit_auto_space(
         prev_arm,
@@ -1361,6 +1369,8 @@ fn nail_pick_keeping_composition(
 
 /// `Intent::CommitAsShown` — write the composition as the preedit shows it
 /// ([`phase_preedit`]: nailed segments, converted words, unconverted glyphs)
+/// — or, under `InputMode::Sh`, its decoded space-free form via
+/// [`combined_commit_display`] (D7b Design X, behavioral-invariants §67) —
 /// and go idle. It teaches what a final pick teaches — the §50 phrase and the
 /// next-word sequence — only when nothing is pending and the user picked
 /// every segment (B4, H7); otherwise it teaches nothing and answers
@@ -1375,7 +1385,11 @@ fn commit_as_shown(
     let Phase::Continuous { raw, nailed, .. } = &state.phase else {
         return noop(state, config).into();
     };
-    let text = phase_preedit(&state.phase, config).display_text;
+    let text = if config.is_sh_layout() {
+        combined_commit_display(nailed, raw, config)
+    } else {
+        phase_preedit(&state.phase, config).display_text
+    };
     if text.is_empty() {
         return noop(state, config).into();
     }
@@ -1409,7 +1423,11 @@ fn commit_as_typed(state: &mut EngineState, config: &AppConfig) -> ComposingResp
         .map(|segment| segment.raw_text.as_str())
         .chain([raw.as_str()])
         .collect();
-    let text = derived_display(&typed, config);
+    let text = if config.is_sh_layout() {
+        typed
+    } else {
+        derived_display(&typed, config)
+    };
     if text.is_empty() {
         return noop(state, config);
     }
@@ -1593,7 +1611,20 @@ fn confirm_composition_then_insert(
     };
     let suppress_trailing = crate::auto_space::char_after_suppresses_trailing(host_cursor);
     if matches!(state.phase, Phase::Continuous { .. }) {
-        let committed = phase_preedit(&state.phase, config).display_text;
+        let sh_raw_tail = if config.is_sh_layout() {
+            match &state.phase {
+                Phase::Continuous { raw, nailed, .. } if !raw.is_empty() => {
+                    Some((raw.clone(), nailed.clone()))
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let committed = match &sh_raw_tail {
+            Some((raw, nailed)) => combined_commit_display(nailed, raw, config),
+            None => phase_preedit(&state.phase, config).display_text,
+        };
         let effective_auto = config.effective_auto_space();
         let gate_active = effective_auto
             && phonetics::api::trailing_script(&committed) == phonetics::api::BoundaryScript::Latin;
@@ -1620,7 +1651,13 @@ fn confirm_composition_then_insert(
         // A TPS pick can leave the composition all nailed with no raw tail.
         // Use normal confirmation learning: only fully picked compositions
         // teach words/phrases; unpicked segments or a pending tail teach none.
-        let mut finished = commit_as_shown(state, config, host_cursor);
+        // Under Sok-phah with a pending tail, decode it via Design X (D7b).
+        let mut finished: Applied = match sh_raw_tail {
+            Some((raw, nailed)) => {
+                commit_raw_continuous(state, raw, nailed, config, host_cursor).into()
+            }
+            None => commit_as_shown(state, config, host_cursor),
+        };
         let mut next_arm = AutoSpaceArmKind::AutoSpaceArmNone;
         for effect in &mut finished.response.effect {
             if let Some(effect::Kind::CommitTextReplacingPreedit(committed)) = effect.kind.as_mut()

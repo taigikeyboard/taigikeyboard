@@ -81,6 +81,7 @@ The cross-platform behavior contract every Rust slice and platform change must p
 64. [Split keyboard on wide mobile screens follows shared geometry, row-splitting, and precedence rules](#64--split-keyboard-on-wide-mobile-screens-follows-shared-geometry-row-splitting-and-precedence-rules)
 65. [Space-bar flick switches between English and the last-used Taigi input mode](#65--space-bar-flick-switches-between-english-and-the-last-used-taigi-input-mode)
 66. [Temporarily pausing adaptive learning suppresses writes without affecting reads](#66--temporarily-pausing-adaptive-learning-suppresses-writes-without-affecting-reads)
+67. [Sok-phah preedit syllable spacing never leaks into raw input or commits](#67--sok-phah-preedit-syllable-spacing-never-leaks-into-raw-input-or-commits)
 - [Change protocol](#change-protocol) · [Cross-references](#cross-references)
 
 ---
@@ -436,11 +437,13 @@ In continuous input, the span-local candidate strip surfaces, among the **single
 5. `iah8` → `抑/役/也/葉/…` (`ia̍h`) only; the `ia` family is NOT surfaced, even though `ia` also reads as `i`+`a`. Same for `ioh8`, `iok8`, `tiah8`, `tsiah8`.
 6. `khitshiu2` (起手) → `khi` (`起/去/…`), NOT `khit` (`乞`): `khit` would strand `shiu2`, a closed dead end, so the longest live single is `khi`. Toneless `khitshiu` has no typed close and keeps `khit`.
 
-Applies to **both toned and toneless input** — the suppression keys on span length, not tone. TL / POJ / TPS alike, with one TPS-only exception, guard (e).
+Applies to **both toned and toneless input** — the suppression keys on span length, not tone. TL / POJ / TPS alike, with one TPS-only exception, guard (e), and Sok-phah's on-path rule, guard (g).
+
+**Sok-phah on-path heuristic (guard (g), `InputMode::Sh` only)**: because Sok-phah's 2,732-entry decode table is Sardinas–Patterson uniquely decodable, at most one syllable parse reaches `farthest`. That does not mean off-path spans are dead once more keys arrive (`tjgi` is off-path at `tjgik` yet right at `tjgikz`), so dropping left-anchored single-syllable or phrase spans outside `reaches_farthest` is an unfinished-input heuristic even without a typed tone digit or `-` barrier: `wisn` drops `wis` (`iang`) and restores `wi` (`伊`/`醫`) alongside `wisn` (`醫生`/`異性`); `siwmsi` restores `si`; `wisni` drops the off-path phrase `wisn`; `wis` alone still suppresses `wi` (while Step 4b prefix extensions such as `醫生` remain). When `lowered[farthest]` is one of the 8 non-initial Sok-phah letters (`a`, `e`, `i`, `o`, `u`, `q`, `z`, `r`; `phonetics::is_sh_non_initial_letter`), no new syllable can start there (that parse survives only if its last syllable grows), so guard (g) backs off and keeps `kok` on mid-typing `kokyq`, `母女`/`無理` on `bolipq`, and `台語` on typo `tjgikr`. **Trade-off**: on open tails where the next syllable's onset temporarily forms a valid coda or packed final on the preceding syllable (`kokc`, `tjgik`), the completed 1- or 2-syllable word hides temporarily (normally one keystroke; two or three before `vbh` / `vbrh`, whose `vb` prefix is not a syllable) until the next key advances the syllable (Step 4b prefix extensions such as `台語歌` still surface while `tjgik` is open).
 
 **Straddled-prefix guard (guard (e), TPS only)**: a shorter single-syllable span survives when one syllable leaving its end runs past the anchor's end, to an end that is no closed dead end — the longest single then ate the start of the next syllable. Toneless `ㄌㄧㄏㄛ` (你好 lí-hó): the longest single `ㄌㄧㄏ` (li̍h) straddles `ㄏㄛ`, so `ㄌㄧ` (你 / 汝) is listed beside 裂; `ㄍㄚㄉㄚ` lists 家 ka beside 結 kat; `ㄍㄧㄨㄧ` keeps ki beside kiu. A syllable typed alone (`ㄍㄚㆵ`, `ㄍㄧㄨ`, mid-typing `ㄍㄚㄉ`) has nothing past it, so the prefix stays suppressed. TL / POJ keep the rule unchanged by maintainer decision.
 
-**Multi-syllable phrase spans are NOT suppressed**, except a closed dead end (guard (f), below). A left-anchored phrase span (`taibak` → 台北; `台`/`台語` inside `taigikhipuann`) is a different word, kept alongside the longest single syllable.
+**Multi-syllable phrase spans are NOT suppressed**, except a closed dead end (guard (f), below) and off-path Sok-phah spans under guard (g). A left-anchored phrase span (`taibak` → 台北; `台`/`台語` inside `taigikhipuann`) is a different word, kept alongside the longest single syllable.
 
 **Phrase-reading guard and its dead-end exception (guard (c) / (d))**: a shorter single-syllable span survives when the same bytes ALSO parse as a phrase (`ai` = `a`+`i` under `ainn`). That rescue does NOT apply when the span is a **closed dead end**: no lattice path from its end reaches the farthest offset any lattice edge reaches, AND the remainder after it is already tone-closed (TL / POJ: a typed tone digit `1..=9` anywhere in the remainder; TPS: a tone mark, or a §41 stripped-space barrier strictly after the end). `iah8` → `ia` is suppressed (`h8` can never grow into a syllable); `iah` (no digit) keeps `ia` because `h` may become `hoo`; `iakau3` keeps `ia` because `kau3` continues from it. A closed dead end is dropped whatever it is, a straddled prefix included; only the anchor stays. A chain that leaves the end but dies before the farthest offset counts as dead too (`sisiunn7`: `u` / `un` leave `sisi` and die at `nn7` / `n7`).
 
@@ -448,7 +451,7 @@ Applies to **both toned and toneless input** — the suppression keys on span le
 
 **Why**: typing a complete syllable must not pollute the strip with shorter prefix syllables; at the anchor the user committed to the longer reading by typing its extra letters.
 
-**Scope — display layer only, NOT segmentation**: the rule lives in `composing::shadow::keys::left_anchored_keys_and_restrictions`, which recomputes the single-syllable ends via the `max_syllables = 1` primitive (`syllabifier::valid_span_endings_lowered`) and emits a key only for the anchor single end + every phrase end that is not a closed dead end. The segmentation **lattice keeps every edge** — the walker (`walk_buffer`) and `shadow::span_min_syllable_count` still see every split, so a span segmentable only via a non-greedy shorter-first cut (`ta`+`nia` when `tan`+`ia` dead-ends) is unaffected (`docs/contributing/known-pitfalls.md` fix-location rule).
+**Scope — display layer only, NOT segmentation**: the rule lives in `composing::shadow::keys::left_anchored_keys_and_restrictions`, which recomputes the single-syllable ends via the `max_syllables = 1` primitive (`syllabifier::valid_span_endings_lowered`) and emits a key only for the anchor single end + every phrase end that is not a closed dead end (or, under Sok-phah, off-path under guard (g)). The segmentation **lattice keeps every edge** — the walker (`walk_buffer`) and `shadow::span_min_syllable_count` still see every split, so a span segmentable only via a non-greedy shorter-first cut (`ta`+`nia` when `tan`+`ia` dead-ends) is unaffected (`docs/contributing/known-pitfalls.md` fix-location rule).
 
 **Best-practice alignment**: longest-match matches khiin-rs `references/khiin-rs/khiin/src/data/segmenter.rs`. Deliberately NOT adopted: suppressing inside the lattice (reintroduces the greedy dead-end) and "keep only the single longest end" (drops phrase sub-words).
 
@@ -457,6 +460,7 @@ Applies to **both toned and toneless input** — the suppression keys on span le
 **Tests**:
 - **Rust engine** — `engine/composing/tests/continuous_explicit_tone.rs::longest_match_suppresses_shorter_prefix_syllable`. Golden `tl_toneless_multi` / `tl_toneless_long_reach` (`engine/composing/tests/golden_fetch_at_pos.rs`). Guard (c) / (d): `engine/composing/tests/continuous_keys_tl_lattice.rs::{phrase_reachable_shorter_span_survives_suppression, closed_dead_end_prefix_is_not_rescued_by_its_phrase_reading, phrase_reachable_prefix_survives_while_the_remainder_is_open}`, `continuous_explicit_tone.rs::closed_tone8_syllable_does_not_trail_its_shorter_prefix_family`, `continuous_keys_tps.rs::closed_dead_end_prefix_is_suppressed_under_a_tone_mark`, `continuous_keys_tl_lattice.rs::{a_chain_that_dies_does_not_rescue_a_single_prefix, a_dead_longest_single_gives_way_to_the_longest_live_one}`, `continuous_keys_tps.rs::a_dead_longest_single_gives_way_under_tps_too`, `continuous_keys_tl_lattice.rs::a_tone_digit_past_the_farthest_offset_keeps_the_anchor`, `phrase_dead_end_prod.rs::{a_dead_longest_single_gives_way_to_the_shorter_live_one, a_mistyped_next_syllable_keeps_the_first_one}`. Guard (e): `continuous_keys_tps.rs::{straddled_shorter_single_survives_beside_the_longest, longest_single_without_a_following_syllable_still_suppresses_the_prefix}`, `continuous_keys_tl_lattice.rs::straddled_prefix_guard_stays_tps_only`, `tps_hanji_conversion_prod.rs::a_toneless_first_syllable_a_longer_one_straddles_is_listed`.
 - **Guard (f)** — `engine/composing/tests/continuous_keys_tl_lattice.rs::{closed_dead_end_phrase_span_is_dropped, phrase_span_survives_while_open_or_on_the_path_to_the_farthest_offset}`, `engine/composing/tests/phrase_dead_end_prod.rs`.
+- **Guard (g) (Sok-phah)** — `engine/phonetics/src/shorthand.rs::tests::non_initial_letters_are_exact_complement_of_initial_encode`, `engine/composing/src/shadow/keys.rs::tests::{sh_off_path_single_and_phrase_spans_are_dropped, greedy_longest_syllabification_sh_recovers_non_greedy_unique_parse}`, `engine/composing/tests/shorthand.rs::off_path_ghost_spans_are_dropped_and_true_first_syllables_survive`.
 - **Dev harness** — `engine/composing/tests/candidate_dump.rs` (`#[ignore]`): `cargo test -p composing --test prod candidate_dump -- --ignored --nocapture`.
 - **Dogfood** — S5, S56, S120 (guard (e)).
 
@@ -1502,6 +1506,22 @@ Adaptive learning can be paused for 30 minutes or indefinitely until turned off 
 
 ---
 
+## §67 — Sok-phah preedit syllable spacing never leaks into raw input or commits
+
+Under Sok-phah (`InputMode::Sh`), syllable breaks shown in the inline preedit are purely visual (`#1607`, Option D). Unlike §30 (TL/POJ, where the engine never inserts separators of its own), Sok-phah hosts choose between engine-inserted virtual ASCII spaces and rich-DOM CSS gaps while keeping raw buffers and all committed outputs identical and free of virtual syllable spaces.
+
+### `INVARIANT_sh_preedit_syllable_spaces`
+
+- Under `InputMode::Sh`, no virtual syllable space reaches raw input, any commit path (`CommitRaw`, `CommitAsShown`, `CommitAsTyped`, `CommitPreeditThenInsertExternal`, candidate commits), learning/next-word, the literal-roman candidate row, or a nailed prefix/tail (pending tails decode per D7b Design X except `CommitAsTyped`, which writes raw shorthand; normal §10.2 word spaces between a romanized nailed prefix and the tail still apply as in other modes).
+- Single-string native preedit hosts (such as macOS) opt in via `AppConfig.sh_preedit_syllable_spaces = true` so `derived_display` inserts ASCII `' '` at `phonetics::sh_syllable_boundaries(raw)` purely for visual preedit display.
+- Rich-DOM hosts (Web) keep `AppConfig.sh_preedit_syllable_spaces = false` and render syllable gaps with a zero-character CSS `.preedit-gap` span.
+- When `sh_preedit_syllable_spaces` is enabled, `display_caret_utf16` projects raw offsets across virtual spaces with strict `< caret` so a caret sitting at a syllable boundary lands before the virtual space, never after it.
+
+**Scope**: Rust `engine/composing/src/derived.rs`, `engine/composing/src/transition.rs`, `engine/composing/src/nailed.rs`.
+
+**Tests**: `engine/composing/src/derived.rs`, `engine/composing/tests/shorthand.rs`.
+
+---
 ### GoodTaigi flick input
 
 [GoodTaigi](good-taigi.md) is a mobile layout, on iOS and Android. While its grid is up, the composing caret can move inside the pending tail (`MoveCaret`), and the marked text (iOS) or composing region (Android) shows it at the engine's UTF-16 preedit offset. The flick wheel floats above the finger on both; over the top rows Android's reaches past the keyboard, while iOS's stops at the top of the candidate bar, because a keyboard extension draws nothing above its own view.

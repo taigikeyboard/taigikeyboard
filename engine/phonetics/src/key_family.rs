@@ -25,6 +25,8 @@ pub enum KeyFamily {
     Poj,
     /// Taiwanese Phonetic Symbols family (`tps:` / `tps-abbrev:`).
     Tps,
+    /// Sok-phah shorthand family (`sh:`).
+    Sh,
 }
 
 impl KeyFamily {
@@ -34,6 +36,7 @@ impl KeyFamily {
         match mode {
             InputMode::Poj => Self::Poj,
             InputMode::Tps => Self::Tps,
+            InputMode::Sh => Self::Sh,
             InputMode::Tl | InputMode::English => Self::Tl,
         }
     }
@@ -45,6 +48,7 @@ impl KeyFamily {
             Self::Tl => "tl",
             Self::Poj => "poj",
             Self::Tps => "tps",
+            Self::Sh => "sh",
         }
     }
 
@@ -54,13 +58,14 @@ impl KeyFamily {
             Self::Tl => "tl:",
             Self::Poj => "poj:",
             Self::Tps => "tps:",
+            Self::Sh => "sh:",
         }
     }
 
     /// The family whose [`prefix`](Self::prefix) is exactly `prefix`; `None`
     /// for `hanzi:`, an abbreviation family or anything else.
     pub fn from_prefix(prefix: &str) -> Option<Self> {
-        [Self::Tl, Self::Poj, Self::Tps]
+        [Self::Tl, Self::Poj, Self::Tps, Self::Sh]
             .into_iter()
             .find(|family| family.prefix() == prefix)
     }
@@ -68,11 +73,16 @@ impl KeyFamily {
     /// The prefix-qualified lookup key for raw user input (`tl:gua2`,
     /// `tps:ㄍㄨㄚˋ`). TL / POJ run through [`normalize_input`] so diacritic
     /// and numeric tone forms meet the same stored key; TPS keeps Bopomofo
-    /// literal (`tps_key_body`).
+    /// literal (`tps_key_body`); Sok-phah lowercases ASCII and strips separators.
     pub fn search_key(self, input: &str) -> String {
         let body = match self {
             Self::Tl | Self::Poj => normalize_input(input),
             Self::Tps => tps_key_body(input),
+            Self::Sh => input
+                .chars()
+                .filter(|c| !matches!(c, '-' | ' ' | '\t'))
+                .map(|c| c.to_ascii_lowercase())
+                .collect(),
         };
         format!("{}{body}", self.prefix())
     }
@@ -87,6 +97,7 @@ impl KeyFamily {
             Self::Tl => tl_toneless_face(reading_tl),
             Self::Poj => poj_notone_of_display(&tl_display_to_poj_display(reading_tl)),
             Self::Tps => tps_notone_from_tl(reading_tl),
+            Self::Sh => crate::shorthand::sh_notone_from_tl(reading_tl).unwrap_or_default(),
         }
     }
 }

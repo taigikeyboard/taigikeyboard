@@ -159,7 +159,10 @@ impl TonePin {
                     let tl = phonetics::api::custom_search_reading(roman);
                     phonetics::api::canonical_tl_form(&tl, phonetics::InputMode::Tl)
                 } else {
-                    phonetics::api::canonical_tl_form(roman, mode)
+                    phonetics::api::canonical_tl_form(
+                        roman,
+                        phonetics::api::stored_roman_mode(roman, mode),
+                    )
                 };
                 self.admits(None, &canonical)
             }

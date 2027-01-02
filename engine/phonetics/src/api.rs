@@ -19,6 +19,8 @@ pub enum InputMode {
     Poj,
     /// Taiwanese Phonetic Symbols (Zhuyin) mode.
     Tps,
+    /// Sok-phah (速拍) shorthand mode.
+    Sh,
     /// Pass-through English keyboard mode.
     English,
 }
@@ -74,6 +76,7 @@ pub fn parse_input_mode(mode: &str) -> InputMode {
     match mode {
         "poj" | "POJ" => InputMode::Poj,
         "tps" | "TPS" => InputMode::Tps,
+        "sh" | "SH" | "sokphah" | "sok-phah" => InputMode::Sh,
         "english" | "English" | "EN" => InputMode::English,
         _ => InputMode::Tl,
     }

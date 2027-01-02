@@ -122,6 +122,7 @@ pub fn fetch_candidates_for_endings(
     let prefix = match mode {
         InputMode::Poj => "poj",
         InputMode::Tps => "tps",
+        InputMode::Sh => "sh",
         InputMode::Tl | InputMode::English => "tl",
     };
     for &end in endings {

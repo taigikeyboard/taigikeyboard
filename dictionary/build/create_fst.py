@@ -211,8 +211,8 @@ def romanization_keys(record) -> list[str]:
     return keys
 
 
-def collect_pairs(logger) -> list[tuple[str, int]]:
-    """Yield (key, rowid) pairs from dictionary records."""
+def collect_pairs_and_sh(logger) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
+    """Yield (key, rowid) pairs and (tl_num, rowid) Sok-phah source pairs."""
     if not CSV_FILE.exists():
         raise RuntimeError(f"CSV not found: {CSV_FILE}")
 
@@ -221,6 +221,7 @@ def collect_pairs(logger) -> list[tuple[str, int]]:
 
     pairs: list[tuple[str, int]] = []
     seen: set[tuple[str, int]] = set()
+    sh_pairs: list[tuple[str, int]] = []
 
     def add(key: str, rowid: int) -> None:
         pair = (key, rowid)
@@ -231,9 +232,12 @@ def collect_pairs(logger) -> list[tuple[str, int]]:
     for record in records:
         for key in romanization_keys(record):
             add(key, record.rowid)
+        if record.tl_num and _tl_num_syllable_count(record.tl_num) <= MAX_SYLLABLES_TL_NUM:
+            sh_pairs.append((record.tl_num, record.rowid))
 
     romanization_count = len(pairs)
     logger.info(f"Romanization pairs: {romanization_count}")
+    logger.info(f"Sok-phah source rows (SH_FROM_TL): {len(sh_pairs)}")
 
     for record in records:
         if record.hanzi:
@@ -246,12 +250,24 @@ def collect_pairs(logger) -> list[tuple[str, int]]:
         )
     logger.info(f"Hanzi pairs: {hanzi_count}")
     logger.info(f"Total pairs: {len(pairs)}")
+    return pairs, sh_pairs
+
+
+def collect_pairs(logger) -> list[tuple[str, int]]:
+    """Yield (key, rowid) pairs from dictionary records."""
+    pairs, _ = collect_pairs_and_sh(logger)
     return pairs
 
 
-def emit_to_builder(pairs: list[tuple[str, int]], builder_bin: Path) -> None:
-    """Pipe TL\\tkey\\trowid lines into fst-builder; let it write OUTPUT_FILE."""
-    payload_lines = (f"TL\t{key}\t{rowid}" for key, rowid in pairs)
+def emit_to_builder(
+    pairs: list[tuple[str, int]],
+    builder_bin: Path,
+    sh_pairs: list[tuple[str, int]] | None = None,
+) -> None:
+    """Pipe TL\\tkey\\trowid (and SH_FROM_TL\\ttl_num\\trowid) lines into fst-builder."""
+    payload_lines = [f"TL\t{key}\t{rowid}" for key, rowid in pairs]
+    if sh_pairs:
+        payload_lines.extend(f"SH_FROM_TL\t{tl_num}\t{rowid}" for tl_num, rowid in sh_pairs)
     payload = ("\n".join(payload_lines) + "\n").encode("utf-8")
     proc = subprocess.run(
         [str(builder_bin), "build", str(OUTPUT_FILE)],
@@ -274,8 +290,8 @@ def main() -> None:
     builder_bin = resolve_builder_bin()
     logger.info(f"fst-builder: {builder_bin}")
 
-    pairs = collect_pairs(logger)
-    emit_to_builder(pairs, builder_bin)
+    pairs, sh_pairs = collect_pairs_and_sh(logger)
+    emit_to_builder(pairs, builder_bin, sh_pairs=sh_pairs)
 
     file_size = OUTPUT_FILE.stat().st_size
     logger.info("\n  [output]")

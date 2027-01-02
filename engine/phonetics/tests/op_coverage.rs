@@ -79,6 +79,8 @@ fn tl_config() -> AppConfig {
         han_lo_in_word_hyphen_enabled: false,
         nasal_marker_case_mode: 0,
         learning_paused: false,
+        prefer_poj_output: false,
+        sh_preedit_syllable_spaces: false,
     }
 }
 
@@ -107,6 +109,8 @@ fn poj_config(oo: bool, nn: bool) -> AppConfig {
         han_lo_in_word_hyphen_enabled: false,
         nasal_marker_case_mode: 0,
         learning_paused: false,
+        prefer_poj_output: false,
+        sh_preedit_syllable_spaces: false,
     }
 }
 

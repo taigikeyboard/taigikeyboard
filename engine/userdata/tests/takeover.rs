@@ -487,7 +487,7 @@ fn derived_keys(roman: &str) -> Vec<StoredKey> {
 
 #[test]
 fn an_android_v10_custom_dictionary_is_re_derived() {
-    // trace: 10 < SCHEMA_VERSION 11. The legacy columns stay.
+    // trace: 10 < SCHEMA_VERSION 12. The legacy columns stay.
     let directory = scratch();
     let path = paths(&directory).custom_dictionary;
     build(
@@ -499,7 +499,7 @@ fn an_android_v10_custom_dictionary_is_re_derived() {
 
     assert_eq!(store.count().unwrap(), 1);
     assert_eq!(stored_keys(&path, "E1"), derived_keys("gâu-tsá"));
-    assert_eq!(pragma(&path, "user_version"), 11);
+    assert_eq!(pragma(&path, "user_version"), 12);
     assert_eq!(
         pragma(&path, "application_id"),
         i64::from(TAIGI_APPLICATION_ID)
@@ -518,7 +518,7 @@ fn an_ios_v6_custom_dictionary_is_re_derived() {
 
     custom_dictionary(&path);
 
-    assert_eq!(pragma(&path, "user_version"), 11);
+    assert_eq!(pragma(&path, "user_version"), 12);
     assert_eq!(stored_keys(&path, "E1"), derived_keys("gâu-tsá"));
 }
 
@@ -610,7 +610,7 @@ INSERT INTO custom_dictionary (id, roman, hanzi, notone) VALUES ('E1', 'gâu-ts�
 
 #[test]
 fn every_released_phone_custom_dictionary_is_re_derived() {
-    // trace: every stamp is below SCHEMA_VERSION 11; a missing side table is
+    // trace: every stamp is below SCHEMA_VERSION 12; a missing side table is
     // created by apply_schema.
     for (shape, stamp, release) in [
         (CUSTOM_DICTIONARY_BEFORE_ROMAN_NUM, 3, "Android v3.4.2"),
@@ -642,7 +642,7 @@ fn every_released_phone_custom_dictionary_is_re_derived() {
             derived_keys("gâu-tsá"),
             "{release}"
         );
-        assert_eq!(pragma(&path, "user_version"), 11, "{release}");
+        assert_eq!(pragma(&path, "user_version"), 12, "{release}");
     }
 }
 
@@ -669,7 +669,7 @@ fn a_custom_dictionary_the_engine_took_over_is_re_derived_once_for_a_new_derivat
         assert_eq!(stored_keys(&path, "E2"), derived_keys("peng"), "{stamp}");
         assert_eq!(stored_keys(&path, "E1"), derived_keys("gâu-tsá"), "{stamp}");
         assert_eq!(store.count().unwrap(), 2, "{stamp}");
-        assert_eq!(pragma(&path, "user_version"), 11, "{stamp}");
+        assert_eq!(pragma(&path, "user_version"), 12, "{stamp}");
 
         // Stamped: a reopen derives nothing again.
         drop(store);
@@ -700,7 +700,7 @@ PRAGMA user_version = 4;
 
 #[test]
 fn a_desktop_v4_custom_dictionary_is_re_derived() {
-    // trace: 4 < SCHEMA_VERSION 11; no legacy column appears.
+    // trace: 4 < SCHEMA_VERSION 12; no legacy column appears.
     let directory = scratch();
     let path = paths(&directory).custom_dictionary;
     build(&path, DESKTOP_CUSTOM_DICTIONARY_V4);
@@ -708,7 +708,7 @@ fn a_desktop_v4_custom_dictionary_is_re_derived() {
     custom_dictionary(&path);
 
     assert_eq!(stored_keys(&path, "D1"), derived_keys("tsia̍h-pá--buē"));
-    assert_eq!(pragma(&path, "user_version"), 11);
+    assert_eq!(pragma(&path, "user_version"), 12);
     assert!(!columns(&path, "custom_dictionary").contains(&"notone".to_owned()));
     assert!(snapshot(&path).exists());
 }
@@ -719,7 +719,7 @@ fn a_custom_dictionary_newer_than_every_platform_stays_closed() {
     let path = paths(&directory).custom_dictionary;
     build(
         &path,
-        &format!("{PHONE_CUSTOM_DICTIONARY}PRAGMA user_version = 12;"),
+        &format!("{PHONE_CUSTOM_DICTIONARY}PRAGMA user_version = 13;"),
     );
 
     let store = CustomDictionaryStore::new(
@@ -757,7 +757,7 @@ fn a_fresh_install_takes_no_copy_and_is_marked() {
             i64::from(TAIGI_APPLICATION_ID)
         );
     }
-    assert_eq!(pragma(&files.custom_dictionary, "user_version"), 11);
+    assert_eq!(pragma(&files.custom_dictionary, "user_version"), 12);
 }
 
 #[test]
@@ -1035,7 +1035,7 @@ fn learned_phrases_v3_rederives_every_phrase_s_search_keys_once() {
     };
 
     let store = open();
-    assert_eq!(pragma(&path, "user_version"), 4);
+    assert_eq!(pragma(&path, "user_version"), 5);
     assert_eq!(tl_abbreviations(), ["kkhl"], "the stale face is replaced");
     assert_eq!(store.all_rows().unwrap()[0].learn_count, 2);
 
@@ -1049,15 +1049,15 @@ fn learned_phrases_v3_rederives_every_phrase_s_search_keys_once() {
         .unwrap();
     drop(open());
     assert_eq!(tl_abbreviations(), ["kkl"]);
-    assert_eq!(pragma(&path, "user_version"), 4);
+    assert_eq!(pragma(&path, "user_version"), 5);
 
-    // A v3 file — stamped by the build before TL `eng` had its own keys.
+    // A v4 file — stamped by the build before Sok-phah (`sh`) keys.
     raw(&path)
-        .execute_batch("PRAGMA user_version = 3;")
+        .execute_batch("PRAGMA user_version = 4;")
         .unwrap();
     drop(open());
     assert_eq!(tl_abbreviations(), ["kkhl"]);
-    assert_eq!(pragma(&path, "user_version"), 4);
+    assert_eq!(pragma(&path, "user_version"), 5);
 }
 
 #[test]

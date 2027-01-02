@@ -256,8 +256,8 @@ fn convert_syllable(syllable: &str, mode: InputMode) -> String {
     if base.is_empty() {
         return syllable.to_string();
     }
-    // v3.5.9 D / C-3b — English and TPS both bypass TL/POJ syllable assembly.
-    if matches!(mode, InputMode::English | InputMode::Tps) {
+    // v3.5.9 D / C-3b — English, TPS and Sok-phah all bypass TL/POJ syllable assembly.
+    if matches!(mode, InputMode::English | InputMode::Tps | InputMode::Sh) {
         return syllable.to_string();
     }
     if tone_digit == 1 || tone_digit == 4 {
