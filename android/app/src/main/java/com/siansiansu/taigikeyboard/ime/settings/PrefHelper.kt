@@ -1039,7 +1039,7 @@ class PrefHelper(
     private fun legacyThemeName(): String = buildStringResolver(context, DisplayLanguage.fromTag(displayLanguageTag)).resolve(StringKey.THEME_EDITOR_TITLE_NEW)
 
     /**
-     * Resets every preference to its default, keeping user themes and custom layouts.
+     * Resets every preference to its default, keeping user themes, custom layouts, and display language.
      *
      * Direct-write counterpart to [migrateFromSharedPreferences]; finishes
      * by calling [clearPendingOverlay] for the same reason.
@@ -1054,7 +1054,7 @@ class PrefHelper(
 }
 
 /**
- * Resets [prefs] to defaults while preserving user themes and custom layouts.
+ * Resets [prefs] to defaults while preserving user themes, custom layouts, and display language.
  * Extracted so JVM tests can pin reset semantics without instantiating DataStore.
  */
 internal fun applyDefaultPreferences(prefs: MutablePreferences) {
@@ -1063,12 +1063,16 @@ internal fun applyDefaultPreferences(prefs: MutablePreferences) {
     // So are custom layouts; the selection goes with the rest.
     val userLayouts = prefs[PreferenceKeys.USER_LAYOUTS]
     val userGoodTaigiLayouts = prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS]
+    // Display language is preserved across reset (mirrors iOS SharedSettings.resetToDefaults and desktop/web #1647)
+    // so resetting preferences never switches the app UI language under the user.
+    val displayLanguage = prefs[PreferenceKeys.DISPLAY_LANGUAGE]
 
     prefs.clear()
 
     userThemes?.let { prefs[PreferenceKeys.USER_THEMES] = it }
     userLayouts?.let { prefs[PreferenceKeys.USER_LAYOUTS] = it }
     userGoodTaigiLayouts?.let { prefs[PreferenceKeys.USER_GOOD_TAIGI_LAYOUTS] = it }
+    displayLanguage?.let { prefs[PreferenceKeys.DISPLAY_LANGUAGE] = it }
 
     prefs[PreferenceKeys.INPUT_MODE] = "tl"
     prefs[PreferenceKeys.IS_HANJI_FIRST] = true

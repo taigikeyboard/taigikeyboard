@@ -51,11 +51,6 @@
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
       "values": { "hanji": "方音符號", "tailo": "Hong-im-hû-hō", "poj": "Hong-im-hû-hō", "en": "Phonetic Symbols", "ja": "方音符号" }
     },
-    "typingSectionTitle": {
-      "comment": "Section header for typing-behaviour settings.",
-      "scope": { "platforms": ["android", "ios"], "surfaces": ["host", "extension"] },
-      "values": { "hanji": "拍字設定", "tailo": "Phah-jī siat-tīng", "poj": "Phah-jī siat-tēng", "en": "Typing", "ja": "入力" }
-    },
     "candidateDisplayMode": {
       "comment": "Picker label: how a candidate cell renders the (Hanji, romanization) pair — side by side (today) or romanization only. Host settings + iOS/Android in-keyboard settings overlay; desktop appearance pane.",
       "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
@@ -332,8 +327,8 @@
       "values": { "hanji": "拍方音符號的時直接開選字窗，用 Shift + ASZXCQWFV（抑是數字鍵盤 1–9）揀字。", "tailo": "Phah hong-im-hû-hō ê sî ti̍t-tsiap khui suán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sòo-jī kiān-puânn 1–9) kíng-jī.", "poj": "Phah hong-im-hû-hō ê sî ti̍t-chiap khui soán-jī-thang, iōng Shift + ASZXCQWFV (iah-sī sò͘-jī kiān-pôaⁿ 1–9) kéng-jī.", "en": "Shows the candidate window immediately while typing TPS; select with Shift + ASZXCQWFV (or Numpad 1–9).", "ja": "方音符号の入力中に候補ウィンドウを直接表示し、Shift + ASZXCQWFV（またはテンキー 1–9）で選択します。" }
     },
     "autoSpaceSectionTitle": {
-      "comment": "Desktop and Web General pane: section header above the three auto-space toggles.",
-      "scope": { "platforms": ["macos", "windows", "linux", "web"], "surfaces": ["host"] },
+      "comment": "Desktop and Web General pane, and iOS/Android host Settings and quick settings overlay: section header above the auto-space toggles.",
+      "scope": { "platforms": ["android", "ios", "macos", "windows", "linux", "web"], "surfaces": ["host", "extension"] },
       "values": { "hanji": "自動空白", "tailo": "Tsū-tōng khàng-pe̍h", "poj": "Chū-tōng khàng-pe̍h", "en": "Auto-Space", "ja": "自動スペース" }
     },
     "candidateWindowSectionTitle": {

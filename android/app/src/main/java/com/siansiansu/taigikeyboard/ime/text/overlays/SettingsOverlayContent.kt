@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
  * Compose content for the keyboard settings overlay.
  *
  * Renders the Settings tab's (InputSettingsScreen) keyboard settings in its section order —
- * Typing / Keyboard / POJ / TPS / GoodTaigi / Feedback — styled for the keyboard overlay. Uses shared SwitchRow.
+ * Output / Auto-Space / Keyboard / POJ / TPS / GoodTaigi / Feedback — styled for the keyboard overlay. Uses shared SwitchRow.
  */
 @Composable
 fun SettingsOverlayContent(
@@ -133,7 +133,7 @@ fun SettingsOverlayContent(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 8.dp),
     ) {
-        SectionHeader(L10n.settingsTypingSectionTitle, labelColor)
+        SectionHeader(L10n.desktopShortcutSectionOutput, labelColor)
         DropdownRow(
             label = L10n.settingsCandidateDisplayMode,
             selected = candidateDisplayMode,
@@ -160,13 +160,18 @@ fun SettingsOverlayContent(
             fontFamily = fontFamily,
             switchColors = switchColors,
         )
+        // Romanization candidates: the engine ignores it under Romanization Only, side by side
+        // led by the romanization and on TPS, so it greys there, as on the desktops
+        // (`SettingsDocument::allows_han_lo_mixed`).
         SwitchRow(
-            label = L10n.settingsOutputBothScripts,
-            checked = outputBoth,
-            enabled = candidateDisplayMode.showsHanji,
+            label = L10n.settingsHanLoMixed,
+            checked = hanLoMixed,
+            enabled =
+                candidateDisplayMode.allowsHanLoMixed(prefs.storedIsHanjiFirst) &&
+                    prefs.inputMode != "tps",
             onCheckedChange = {
-                outputBoth = it
-                prefs.storedOutputBothScripts = it
+                hanLoMixed = it
+                prefs.isHanLoMixedEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,
@@ -180,24 +185,6 @@ fun SettingsOverlayContent(
             onCheckedChange = {
                 khinsiannInHanji = it
                 prefs.isKhinsiannInHanjiEnabled = it
-                autoDismissIfNeeded()
-            },
-            labelColor = labelColor,
-            fontFamily = fontFamily,
-            switchColors = switchColors,
-        )
-        // Romanization candidates: the engine ignores it under Romanization Only, side by side
-        // led by the romanization and on TPS, so it greys there, as on the desktops
-        // (`SettingsDocument::allows_han_lo_mixed`).
-        SwitchRow(
-            label = L10n.settingsHanLoMixed,
-            checked = hanLoMixed,
-            enabled =
-                candidateDisplayMode.allowsHanLoMixed(prefs.storedIsHanjiFirst) &&
-                    !prefs.isTpsLayout,
-            onCheckedChange = {
-                hanLoMixed = it
-                prefs.isHanLoMixedEnabled = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,
@@ -218,23 +205,26 @@ fun SettingsOverlayContent(
             fontFamily = fontFamily,
         )
         SwitchRow(
-            label = L10n.settingsAutoCapitalization,
-            checked = autoCap,
+            label = L10n.settingsOutputBothScripts,
+            checked = outputBoth,
+            enabled = candidateDisplayMode.showsHanji,
             onCheckedChange = {
-                autoCap = it
-                prefs.autoCapitalizationEnabled = it
+                outputBoth = it
+                prefs.storedOutputBothScripts = it
                 autoDismissIfNeeded()
             },
             labelColor = labelColor,
             fontFamily = fontFamily,
             switchColors = switchColors,
         )
+
         // Auto-space cascade (auto-space-revamp-roadmap.md D4, D5): quick overlay
         // shows Switches 1 & 2 only (Switch 3 stays in host Settings).
+        SectionHeader(L10n.settingsAutoSpaceSectionTitle, labelColor)
         SwitchRow(
             label = L10n.settingsAutoSpace,
             checked = autoSpace,
-            enabled = !prefs.isTpsLayout,
+            enabled = prefs.inputMode != "tps",
             onCheckedChange = {
                 autoSpace = it
                 prefs.isAutoSpaceEnabled = it
@@ -247,7 +237,7 @@ fun SettingsOverlayContent(
         SwitchRow(
             label = L10n.settingsHanLoAutoSpace,
             checked = hanLoAutoSpace,
-            enabled = !prefs.isTpsLayout && autoSpace,
+            enabled = prefs.inputMode != "tps" && autoSpace,
             onCheckedChange = {
                 hanLoAutoSpace = it
                 prefs.isHanLoAutoSpaceEnabled = it
@@ -259,6 +249,18 @@ fun SettingsOverlayContent(
         )
 
         SectionHeader(L10n.settingsKeyboardSectionTitle, labelColor)
+        SwitchRow(
+            label = L10n.settingsAutoCapitalization,
+            checked = autoCap,
+            onCheckedChange = {
+                autoCap = it
+                prefs.autoCapitalizationEnabled = it
+                autoDismissIfNeeded()
+            },
+            labelColor = labelColor,
+            fontFamily = fontFamily,
+            switchColors = switchColors,
+        )
         if (showSplitKeyboard) {
             SwitchRow(
                 label = L10n.settingsSplitKeyboard,

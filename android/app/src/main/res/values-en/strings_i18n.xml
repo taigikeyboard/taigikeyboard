@@ -33,6 +33,7 @@
     <string name="i18n_common_fontIansui">Iansui</string>
     <string name="i18n_common_fontGenYoMin">GenYoMin</string>
     <string name="i18n_common_fontGenYoGothic">GenYoGothic</string>
+    <string name="i18n_desktop_shortcutSectionOutput">Output</string>
     <string name="i18n_desktop_telexGuideHyphen">Hyphen</string>
     <string name="i18n_desktop_menuUndo">Undo</string>
     <string name="i18n_desktop_dictionarySourcesLink">Manage Dictionaries</string>
@@ -231,7 +232,6 @@
     <string name="i18n_settings_tlMode">Tâi-lô</string>
     <string name="i18n_settings_englishMode">English</string>
     <string name="i18n_settings_tpsMode">Phonetic Symbols</string>
-    <string name="i18n_settings_typingSectionTitle">Typing</string>
     <string name="i18n_settings_candidateDisplayMode">Candidate Display</string>
     <string name="i18n_settings_candidateDisplayModeSideBySide">Hanji–Romanization Pairing</string>
     <string name="i18n_settings_candidateDisplayModeCombined">Hanji with Romanization</string>
@@ -245,6 +245,7 @@
     <string name="i18n_settings_literalRomanCandidate">Show Typed Text First</string>
     <string name="i18n_settings_literalRomanCandidateInfo">Shows what you typed in the first slot of the candidate bar; tap it or press Enter to commit. When off, only Enter commits it.</string>
     <string name="i18n_settings_autoCapitalization">Auto-Capitalization</string>
+    <string name="i18n_settings_autoSpaceSectionTitle">Auto-Space</string>
     <string name="i18n_settings_autoSpace">Romanization Auto-Space</string>
     <string name="i18n_settings_autoSpaceHelp">Turn on Romanization Auto-Space to add a space after romanization automatically.</string>
     <string name="i18n_settings_hanLoAutoSpace">Han-Lo Auto-Space</string>

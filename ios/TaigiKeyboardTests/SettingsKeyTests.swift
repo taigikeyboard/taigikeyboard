@@ -238,7 +238,8 @@ final class SettingsKeyTests: XCTestCase {
     /// `SharedSettings` but the maintainer forgets to wire it into
     /// `resetToDefaults()`. Every descriptor-backed field is touched with
     /// a non-default value, then `resetToDefaults()` must restore the
-    /// descriptor default for every one.
+    /// descriptor default for every one (except `displayLanguage`, which
+    /// is preserved across reset).
     func test_resetToDefaults_restoresEveryDescriptorBackedProperty() {
         let settings = SharedSettings(userDefaults: defaults)
 
@@ -289,7 +290,7 @@ final class SettingsKeyTests: XCTestCase {
         XCTAssertEqual(settings.fontType, .system)
         XCTAssertFalse(settings.isSpaceFlickEnabled)
         XCTAssertFalse(settings.isSplitKeyboardEnabled)
-        XCTAssertEqual(settings.displayLanguage, DisplayLanguage.defaultTag)
+        XCTAssertEqual(settings.displayLanguage, DisplayLanguage.tailo.tag, "reset preserves display language")
         XCTAssertTrue(settings.isDoubleTapOOEnabled)
         XCTAssertTrue(settings.isDoubleTapNNEnabled)
         XCTAssertTrue(settings.isNasalMarkerUppercaseEnabled)

@@ -1,6 +1,6 @@
 package com.siansiansu.taigikeyboard.ui.tabs.settings
 
-// Main Settings tab screen — input mode, typing, keyboard, POJ / TPS, GoodTaigi, feedback, diagnostics, reset.
+// Main Settings tab screen — input mode, output, auto-space, keyboard, POJ / TPS, GoodTaigi sub-screen, feedback, display language, diagnostics, reset.
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +71,7 @@ fun InputSettingsScreen(
     var showNasalMarkerStylePicker by remember { mutableStateOf(false) }
     var showSyllableSeparatorPicker by remember { mutableStateOf(false) }
     var showFontPicker by remember { mutableStateOf(false) }
+    var showGoodTaigiSettings by remember { mutableStateOf(false) }
     // Authoritative SELECTED display language (may be SYSTEM) — driven by the Activity-root
     // ProvideDisplayLanguage(prefs) Flow, so it stays correct across reset/live-switch without a local
     // snapshot. The picker checkmark + settings-row label must reflect the persisted selection, so this
@@ -156,6 +158,11 @@ fun InputSettingsScreen(
             },
             onNavigateBack = { showFontPicker = false },
         )
+    } else if (showGoodTaigiSettings) {
+        GoodTaigiSettingsScreen(
+            prefs = prefs,
+            onBack = { showGoodTaigiSettings = false },
+        )
     } else {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -189,18 +196,6 @@ fun InputSettingsScreen(
                         .padding(horizontal = 20.dp)
                         .padding(bottom = AppStyle.scrollContentBottomPadding),
             ) {
-                // App UI display language — its own card, kept distinct from the input-mode card below
-                // so the two "language / mode" pickers don't read as related. Mirrors iOS SettingsTab.
-                SettingsCard {
-                    SettingNavigationRow(
-                        label = L10n.settingsDisplayLanguage,
-                        value = displayLanguageLabel(displayLanguage),
-                        onClick = { showDisplayLanguagePicker = true },
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
                 SettingsCard {
                     SettingNavigationRow(
                         label = L10n.settingsInputMode,
@@ -211,8 +206,8 @@ fun InputSettingsScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Typing options: candidates, then output format, then automatic behaviour.
-                SectionHeader(L10n.settingsTypingSectionTitle)
+                // Output options (grouped per Android "Organize your settings"; mirrors desktop/web #1647 order).
+                SectionHeader(L10n.desktopShortcutSectionOutput)
                 SettingsCard {
                     SettingNavigationRow(
                         label = L10n.settingsCandidateDisplayMode,
@@ -227,28 +222,6 @@ fun InputSettingsScreen(
                         onCheckedChange = {
                             literalRomanCandidate = it
                             prefs.literalRomanCandidateEnabled = it
-                        },
-                    )
-                    SettingsDivider()
-                    SwitchRow(
-                        label = L10n.settingsOutputBothScripts,
-                        checked = outputBoth,
-                        infoText = L10n.settingsOutputBothScriptsHelp,
-                        enabled = candidateDisplayMode.showsHanji,
-                        onCheckedChange = {
-                            outputBoth = it
-                            prefs.storedOutputBothScripts = it
-                        },
-                    )
-                    SettingsDivider()
-                    SwitchRow(
-                        label = L10n.settingsKhinsiannInHanji,
-                        checked = khinsiannInHanji,
-                        infoText = L10n.settingsKhinsiannInHanjiInfo,
-                        enabled = candidateDisplayMode.showsHanji,
-                        onCheckedChange = {
-                            khinsiannInHanji = it
-                            prefs.isKhinsiannInHanjiEnabled = it
                         },
                     )
                     SettingsDivider()
@@ -268,6 +241,17 @@ fun InputSettingsScreen(
                         },
                     )
                     SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsKhinsiannInHanji,
+                        checked = khinsiannInHanji,
+                        infoText = L10n.settingsKhinsiannInHanjiInfo,
+                        enabled = candidateDisplayMode.showsHanji,
+                        onCheckedChange = {
+                            khinsiannInHanji = it
+                            prefs.isKhinsiannInHanjiEnabled = it
+                        },
+                    )
+                    SettingsDivider()
                     SettingNavigationRow(
                         label = L10n.settingsSyllableSeparator,
                         value = syllableSeparatorDisplayName(syllableSeparator),
@@ -276,19 +260,25 @@ fun InputSettingsScreen(
                     )
                     SettingsDivider()
                     SwitchRow(
-                        label = L10n.settingsAutoCapitalization,
-                        checked = autoCap,
-                        infoText = featureSummary(FEATURE_ID_CASE_SWITCH),
+                        label = L10n.settingsOutputBothScripts,
+                        checked = outputBoth,
+                        infoText = L10n.settingsOutputBothScriptsHelp,
+                        enabled = candidateDisplayMode.showsHanji,
                         onCheckedChange = {
-                            autoCap = it
-                            prefs.autoCapitalizationEnabled = it
+                            outputBoth = it
+                            prefs.storedOutputBothScripts = it
                         },
                     )
-                    SettingsDivider()
-                    // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
-                    // Material 3 Switch / Compose Switch docs do not specify disabling vs hiding
-                    // dependent child toggles; matches SwitchRow(enabled = ...) convention.
-                    // Stored child values stay untouched when a parent is OFF or under TPS.
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                // 3-switch auto-space cascade (auto-space-revamp-roadmap.md D1, D4, D5).
+                // Material 3 Switch / Compose Switch docs do not specify disabling vs hiding
+                // dependent child toggles; matches SwitchRow(enabled = ...) convention.
+                // Stored child values stay untouched when a parent is OFF or under TPS.
+                SectionHeader(L10n.settingsAutoSpaceSectionTitle)
+                SettingsCard {
                     SwitchRow(
                         label = L10n.settingsAutoSpace,
                         checked = autoSpace,
@@ -332,6 +322,16 @@ fun InputSettingsScreen(
                         label = L10n.themeCustomFont,
                         value = fontDisplayName(fontType),
                         onClick = { showFontPicker = true },
+                    )
+                    SettingsDivider()
+                    SwitchRow(
+                        label = L10n.settingsAutoCapitalization,
+                        checked = autoCap,
+                        infoText = featureSummary(FEATURE_ID_CASE_SWITCH),
+                        onCheckedChange = {
+                            autoCap = it
+                            prefs.autoCapitalizationEnabled = it
+                        },
                     )
                     SettingsDivider()
                     SwitchRow(
@@ -424,8 +424,14 @@ fun InputSettingsScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // GoodTaigi, after the other mode-specific settings.
-                GoodTaigiSettingsSection(prefs)
+                // GoodTaigi, collapsed to a sub-screen per Android "Organize your settings" subscreens.
+                SettingsCard {
+                    ActionRow(
+                        label = L10n.layoutGoodTaigi,
+                        onClick = { showGoodTaigiSettings = true },
+                        trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    )
+                }
 
                 Spacer(Modifier.height(24.dp))
 
@@ -447,6 +453,18 @@ fun InputSettingsScreen(
                             vibrationFeedback = it
                             prefs.isVibrationFeedbackEnabled = it
                         },
+                    )
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                // App UI display language — kept above Device Info and excluded from Reset to Defaults
+                // (aligned with desktop/web #1647 so reset never switches the UI language under the user).
+                SettingsCard {
+                    SettingNavigationRow(
+                        label = L10n.settingsDisplayLanguage,
+                        value = displayLanguageLabel(displayLanguage),
+                        onClick = { showDisplayLanguagePicker = true },
                     )
                 }
 
