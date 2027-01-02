@@ -41,8 +41,8 @@ const MAX_SYLLABLE_BYTES: usize = 10;
 ///
 /// Algorithm: FIFO BFS using `endings` itself as the visited set —
 /// `BTreeSet::insert` returns `true` only on first arrival, which under
-/// unit edge costs is also the minimum depth. Time: O(n × MAX_SYLLABLE_BYTES)
-/// FST lookups, each O(syllable_len). Allocation: one
+/// unit edge costs is also the minimum depth. Time: one FST
+/// walk of at most `MAX_SYLLABLE_BYTES` bytes per reached position. Allocation: one
 /// `to_ascii_lowercase` pass on `input`.
 ///
 /// Public only for the `tests/syllabifier_tl.rs` oracle; no production

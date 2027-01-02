@@ -5,8 +5,9 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-/// Answers kept at once: several times the edges of a long composition.
-const CAPACITY: usize = 512;
+/// Answers kept at once: the lookups of a long composition. Past it all are
+/// dropped and asked for again.
+const CAPACITY: usize = 2048;
 
 /// A key and its Final-only offsets
 /// ([`PrefixIndex::lookup_exact_tps_readings`](crate::prefix_index::PrefixIndex::lookup_exact_tps_readings)).

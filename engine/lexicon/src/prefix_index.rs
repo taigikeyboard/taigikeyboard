@@ -360,6 +360,9 @@ impl PrefixIndex {
     /// The stored keys `key` reads as, in the order of
     /// [`Self::lookup_exact_tps_readings`] for a TPS key and [`Self::lookup_exact`]'s
     /// one key for any other.
+    ///
+    /// Validate a row against its `matched_key`, never against `key`: a
+    /// substituted TPS reading reconstructs to the key it was stored under.
     pub(crate) fn exact_readings(
         &self,
         key: &str,

@@ -67,10 +67,10 @@ pub use tl::to_tl;
 pub use tps::{
     canonicalize_tps_syllable, fold_tps_glyph_alias, from_zhuyin as tps_to_tl, is_tps_char,
     is_tps_tone_mark, is_valid_tps_syllable, is_valid_tps_syllable_chunk,
-    matches_tps_abbrev_chunks, normalize_tps_lookup_scalar, to_zhuyin as tl_numeric_token_to_tps,
-    tps_abbrev_from_tl, tps_notone_boundary_tones, tps_notone_from_tl, tps_notone_or_variant,
-    tps_notone_syllable_ends_from_tl, tps_num_from_tl, tps_num_syllable_ends_from_tl,
-    tps_syllable_count, tps_tone_mark_number,
+    matches_tps_abbrev_chunks, normalize_tps_lookup_scalar, tl_syllable_tokens,
+    to_zhuyin as tl_numeric_token_to_tps, tps_abbrev_from_tl, tps_notone_boundary_tones,
+    tps_notone_from_tl, tps_notone_or_variant, tps_notone_syllable_ends_from_tl, tps_num_from_tl,
+    tps_num_syllable_ends_from_tl, tps_syllable_count, tps_tone_mark_number,
 };
 pub use tps_adjust::{
     adjust as tps_input_adjust, adjust_with_auto_correct as tps_input_adjust_with_auto_correct,

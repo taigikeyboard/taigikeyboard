@@ -5,17 +5,13 @@
 //! row's face in that key's family ([`KeyFamily::toneless_face`],
 //! [`SyllableSurface::derive`]: normalize, and for POJ / TPS convert). The
 //! dictionary spells its readings from a few thousand syllables, so their
-//! faces are kept and a reading's face is joined from them.
+//! faces are kept and a reading's face is joined from them (the test below
+//! checks every shipped row).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use phonetics::KeyFamily;
-
-/// What separates the syllables of a reading whose faces are kept. A face is
-/// the syllables' faces joined, in every family
-/// (the test below checks every shipped row).
-const SYLLABLE_SEPARATORS: [char; 2] = ['-', ' '];
 
 /// Syllable as the dictionary writes it (`tsia̍h`) → its face in one family.
 type Faces = HashMap<Box<str>, Box<str>>;
@@ -113,10 +109,7 @@ fn for_each_face(
 ) {
     // A panic elsewhere leaves only whole entries behind.
     let mut faces = faces.lock().unwrap_or_else(PoisonError::into_inner);
-    for syllable in reading_tl.split(SYLLABLE_SEPARATORS) {
-        if syllable.is_empty() {
-            continue;
-        }
+    for syllable in phonetics::tl_syllable_tokens(reading_tl) {
         if let Some(face) = faces.get(syllable) {
             visit(face);
             continue;

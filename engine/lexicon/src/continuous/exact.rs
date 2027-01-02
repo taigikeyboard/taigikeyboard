@@ -2,40 +2,11 @@
 //! equals a span-local key.
 
 use crate::dictionary_reader::{DictionaryReader, DictionaryRecord, Filter};
-use crate::prefix_index::PrefixIndex;
 
 use super::candidate::{merge_custom_dedupe_sort, record_to_candidate};
 use super::tone_pin::TonePin;
 use super::toneless_match::matches_continuous_toneless_key;
 use super::{ConsumedSpan, ContinuousFetchCtx, RawCandidate, COVERAGE_KIND_FULL};
-
-/// Resolve a continuous lookup key to its stored readings.
-///
-/// TPS keys go through the ambiguity-aware automaton
-/// (`PrefixIndex::lookup_exact_tps_readings`, §35): one index walk
-/// returns every reading of the pressed keys, substitution-count
-/// ascending so the user's literal text always resolves first. TL /
-/// POJ / hanji keys keep the plain exact lookup — byte-identical
-/// behavior, zero automaton cost (`matched_key` = the query key,
-/// `subst` = 0).
-///
-/// Every consumer MUST validate records against the returned
-/// `matched_key`, never the query key: a substituted reading's
-/// `tps_notone` reconstruction equals the MATCHED key, and the
-/// literal-key guard would reject every recovered word (Codex
-/// pre-impl 2026-08-19 BLOCK 3).
-fn for_each_exact_reading(
-    prefix_index: &PrefixIndex,
-    key: &str,
-    final_only_offsets: &[usize],
-    mut visit: impl FnMut(&str, u32),
-) {
-    for reading in &*prefix_index.exact_readings(key, final_only_offsets) {
-        for &rowid in &reading.rowids {
-            visit(&reading.matched_key, rowid);
-        }
-    }
-}
 
 /// Every dictionary record for one exact continuous key, in FST rowid order,
 /// handed to `sink` one at a time with the source bits that count under
@@ -48,7 +19,7 @@ fn for_each_exact_reading(
 ///
 /// Per row, validated against the MATCHED key (a substituted TPS reading
 /// reconstructs to the matched key, never the query key — see
-/// [`for_each_exact_reading`]): the source `filter`, the `tl_abbrev` /
+/// [`PrefixIndex::exact_readings`]): the source `filter`, the `tl_abbrev` /
 /// `poj_abbrev` / `tps_abbrev` acronym-collision guard
 /// ([`matches_continuous_toneless_key`] — continuous input is
 /// phonetic-syllable, not acronym; normal-mode `lexicon::search` keeps
@@ -62,6 +33,7 @@ fn for_each_exact_reading(
 ///
 /// `filter` is built by the caller.
 ///
+/// [`PrefixIndex::exact_readings`]: crate::prefix_index::PrefixIndex::exact_readings
 /// [`best_candidate_for_key_with_barriers`]: super::best_candidate_for_key_with_barriers
 pub(super) fn exact_records_for_key(
     key: &str,
@@ -71,23 +43,21 @@ pub(super) fn exact_records_for_key(
     ctx: &ContinuousFetchCtx<'_>,
     mut sink: impl FnMut(DictionaryRecord, u16),
 ) {
-    for_each_exact_reading(
-        ctx.prefix_index,
-        key,
-        tps_final_only,
-        |matched_key, rowid| {
+    for reading in &*ctx.prefix_index.exact_readings(key, tps_final_only) {
+        let matched_key = &*reading.matched_key;
+        for &rowid in &reading.rowids {
             let Some(record) = ctx.dict.record(rowid) else {
-                return;
+                continue;
             };
             if !DictionaryReader::passes_filter(record.bitmask, record.kautian_subtag, filter) {
-                return;
+                continue;
             }
             if !matches_continuous_toneless_key(matched_key, &record.tl, ctx.dict.syllable_faces())
             {
-                return;
+                continue;
             }
             if !tone_pin.admits(Some(matched_key), &record.tl) {
-                return;
+                continue;
             }
             let effective = DictionaryReader::effective_source_bitmask(
                 record.bitmask,
@@ -95,8 +65,8 @@ pub(super) fn exact_records_for_key(
                 filter,
             );
             sink(record, effective);
-        },
-    );
+        }
+    }
 }
 
 /// [`exact_records_for_key`] as ranked candidates at `consumed_span` (each

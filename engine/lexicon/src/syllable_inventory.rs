@@ -161,17 +161,8 @@ impl SyllableInventory {
         self.set.search(&pattern).into_stream().next().is_some()
     }
 
-    /// Internal helper: probe the underlying fst::Set for `<prefix><syllable>`
-    /// without allocating a new String when the syllable is short enough
-    /// to land on the stack. We currently always allocate; callers stay
-    /// off the hot path (BFS syllabifier loops do ≤ MAX_SYLLABLE_BYTES
-    /// probes per start, well bounded by inventory size).
+    /// Whether `<prefix><syllable>` is in the index.
     fn contains_prefixed(&self, prefix: &str, syllable: &str) -> bool {
-        // Allocate a single String to avoid the cost of two .as_bytes()
-        // calls and a manual byte concat. The fst::Set lookup itself
-        // dominates this branch; the allocation stays as one fresh
-        // String per probe, matching the prior implementation's cost
-        // shape.
         let mut key = String::with_capacity(prefix.len() + syllable.len());
         key.push_str(prefix);
         key.push_str(syllable);

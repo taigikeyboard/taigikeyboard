@@ -463,7 +463,7 @@ fn tps_notone_collecting(record_tl: &str, mut ends: Option<&mut Vec<u32>>) -> St
 /// separators the build pipeline treats as syllable boundaries (ASCII
 /// hyphen, space, tab) and drops the empty runs a neutral-tone `--` produces.
 /// Single source for every per-token TPS derivation below.
-pub(crate) fn tl_syllable_tokens(record_tl: &str) -> impl Iterator<Item = &str> {
+pub fn tl_syllable_tokens(record_tl: &str) -> impl Iterator<Item = &str> {
     record_tl
         .split(TL_SYLLABLE_SEPARATORS)
         .filter(|t| !t.is_empty())

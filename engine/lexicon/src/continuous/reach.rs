@@ -229,8 +229,8 @@ impl<'a> SyllableReach<'a> {
         derive: impl Fn(SyllableSurface, &str) -> (String, Vec<u32>),
     ) -> Option<Vec<u32>> {
         match KeyFace::of(self.family, matched_body)? {
-            KeyFace::TpsNum | KeyFace::TpsNotone => {
-                let surface = if matched_body.chars().any(phonetics::is_tps_tone_mark) {
+            face @ (KeyFace::TpsNum | KeyFace::TpsNotone) => {
+                let surface = if face == KeyFace::TpsNum {
                     SyllableSurface::TpsNum
                 } else {
                     SyllableSurface::TpsNotone
