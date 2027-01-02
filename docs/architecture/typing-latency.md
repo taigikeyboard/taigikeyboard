@@ -5,7 +5,8 @@ macOS, iOS, Android and the web version that the engine of `main` answers each
 key as fast as RIME does, and on macOS and the web version that the key is on
 screen as fast. Every run on `main` but a `baseline` one posts the result to the Discord channel
 #performance, through the repository-level secret `DISCORD_PERFORMANCE_WEBHOOK`
-(without it the run warns and posts nothing). The report is for reference: a
+(without it the run warns and posts nothing). The repository variable
+`PAUSE_PERFORMANCE_POSTS` set to `true` stops the posts and not the runs. The report is for reference: a
 result over its limit is marked there and fails nothing, and no run posts to
 #ci-alerts. The same check runs locally:
 

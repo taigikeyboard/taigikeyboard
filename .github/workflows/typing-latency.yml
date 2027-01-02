@@ -180,8 +180,9 @@ jobs:
     name: post the times to Discord
     needs: measure
     # A platform over the budget is part of the report; a run on another branch
-    # only tests this file.
-    if: ${{ !cancelled() && !inputs.baseline && github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main' }}
+    # only tests this file. The repository variable PAUSE_PERFORMANCE_POSTS set
+    # to `true` holds the posts back; the run still measures.
+    if: ${{ !cancelled() && !inputs.baseline && vars.PAUSE_PERFORMANCE_POSTS != 'true' && github.repository == 'taigikeyboard/taigikeyboard' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
