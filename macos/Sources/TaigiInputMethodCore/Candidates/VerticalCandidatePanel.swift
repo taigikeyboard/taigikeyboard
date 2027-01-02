@@ -195,6 +195,10 @@ final class VerticalCandidatePanel: CandidateBasePanel {
         anchorRow = 0
         retireRows()
         detachRetiredRows()
+        // Back to the top with no rows to build: the window can be shown again
+        // before it is ordered out, and AppKit would prepare the next list's
+        // rows where this one was scrolled to.
+        scrollView.contentView.scroll(to: .zero)
         hide()
     }
 
