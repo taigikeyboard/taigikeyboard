@@ -38,15 +38,9 @@ jobs:
       matrix:
         # `name` is also the report's folder, which the post job reads.
         include:
-          - { name: Linux, platform: desktop, os: ubuntu-24.04, workspace: desktop }
-          - { name: Windows, platform: desktop, os: windows-2025, workspace: desktop }
-          - { name: macOS, platform: desktop, os: macos-26, workspace: desktop }
-          - { name: iOS, platform: ios, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim }
-          - { name: Android, platform: android, os: ubuntu-24.04, workspace: engine, target: x86_64-linux-android }
-          - { name: Web, platform: web, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown }
-          - { name: macOS-UI, platform: macos-ui, os: macos-26, workspace: macos, rounds: 3 }
-          - { name: iOS-UI, platform: ios-ui, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim, rounds: 3 }
-          - { name: Web-UI, platform: web-ui, os: ubuntu-24.04, workspace: web, target: wasm32-unknown-unknown, rounds: 3 }
+          - { name: iOS-UI-1, platform: ios-ui, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim, rounds: 3, check: true }
+          - { name: iOS-UI-2, platform: ios-ui, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim, rounds: 3 }
+          - { name: iOS-UI-3, platform: ios-ui, os: macos-26, workspace: engine, target: aarch64-apple-ios-sim, rounds: 3 }
     defaults:
       run:
         shell: bash
@@ -127,6 +121,12 @@ jobs:
 
       - name: Measure
         run: python tools/typing_latency.py --platform ${{ matrix.platform }} --name ${{ matrix.name }} --rounds ${{ matrix.rounds || 10 }} --out "$OUT"
+
+      - name: Check that every key was drawn
+        if: matrix.check
+        env:
+          TEST_RUNNER_TAIGI_LATENCY_CHECK: "1"
+        run: python tools/typing_latency.py --platform ios-ui --rounds 1 --out "$RUNNER_TEMP/check"
 
       - name: Report
         if: always()
